@@ -63,3 +63,11 @@ Variables:
 Servicio desde este repo con *root directory* `pancho-trivia`, un volumen montado en `/data` y las
 variables `DATA_DIR=/data` y `HOST_KEY=<secreto>`. `railway.json` define el start command y el
 healthcheck en `/healthz`.
+
+### Producción
+
+- URL: https://se-casa-pancho-production.up.railway.app
+- Railway: proyecto `pancho-trivia` (id `f3ca4e3f-6450-4177-98bd-15847e08d98c`), servicio `se-casa-pancho`,
+  entorno `production`, volumen `se-casa-pancho-data` en `/data`.
+- Deploya solo con cada push a la rama `claude/pancho-trivia-multiplayer-aw5xch` (root directory `/pancho-trivia`).
+- La llave del anfitrión está en la variable `HOST_KEY` del servicio; no está en el repo.
