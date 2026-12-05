@@ -1,4 +1,4 @@
-/* Expediente Pancho — cliente. Vanilla JS, sin build. */
+/* Se casa Pancho — cliente. Vanilla JS, sin build. */
 (() => {
   'use strict';
 
@@ -196,7 +196,7 @@
   function masthead() {
     const m = me();
     return `<header class="masthead">
-      <div class="brand"><span class="kicker">Expediente</span><span class="title">${esc(groom())}</span></div>
+      <div class="brand"><span class="kicker">Se casa</span><span class="title">${esc(groom())}</span></div>
       ${m ? `<button class="me" data-act="tab" data-tab="profile"><span class="avatar">${esc(m.avatar)}</span><span class="name">${esc(m.name)}</span></button>` : ''}
     </header>`;
   }
@@ -694,7 +694,7 @@
         break;
       case 'share': {
         const url = location.origin + location.pathname;
-        if (navigator.share) navigator.share({ title: 'Expediente ' + groom(), text: '¿Quién conoce mejor a ' + groom() + '? Entrá y jugá.', url }).catch(() => {});
+        if (navigator.share) navigator.share({ title: 'Se casa ' + groom(), text: '¿Quién conoce mejor a ' + groom() + '? Entrá y jugá.', url }).catch(() => {});
         else copy(url);
         break;
       }

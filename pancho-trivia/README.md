@@ -1,4 +1,4 @@
-# Expediente Pancho — ¿Quién conoce mejor a Pancho?
+# Se casa Pancho — ¿Quién conoce mejor a Pancho?
 
 Trivia multijugador para jugar entre amigos, cada uno desde su celular. Un servidor Node sin
 dependencias, una sola página, estado persistido en disco y actualizaciones en tiempo real.

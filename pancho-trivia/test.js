@@ -166,7 +166,7 @@ async function view(opts = {}) {
     // Estáticos
     const idx = await fetch(`${BASE}/`);
     assert.strictEqual(idx.status, 200);
-    assert((await idx.text()).includes('Expediente'));
+    assert((await idx.text()).includes('Se casa Pancho'));
     assert.strictEqual((await fetch(`${BASE}/cualquier-cosa`)).status, 200, 'SPA fallback');
     assert.strictEqual((await fetch(`${BASE}/healthz`)).status, 200);
 

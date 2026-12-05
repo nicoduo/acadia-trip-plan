@@ -1,4 +1,4 @@
-# Sistema de diseño — «Expediente»
+# Sistema de diseño — «Expediente» (app «Se casa Pancho»)
 
 La trivia se presenta como un **expediente policial de bar**: un escritorio oscuro, carpetas
 manila con lengüeta, post-its amarillos con las respuestas y un sello rojo que cae sobre la
