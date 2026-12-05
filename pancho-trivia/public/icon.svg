@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128">
+  <rect width="128" height="128" rx="24" fill="#221C17"/>
+  <path d="M20 40h30l8 8h50v52a6 6 0 0 1-6 6H26a6 6 0 0 1-6-6z" fill="#EEE2C6"/>
+  <path d="M20 40h30l8 8H20z" fill="#D8C9A3"/>
+  <g transform="rotate(-12 64 78)">
+    <rect x="36" y="64" width="56" height="28" rx="4" fill="none" stroke="#C9372C" stroke-width="4"/>
+    <text x="64" y="84" text-anchor="middle" font-family="ui-monospace, monospace" font-weight="700" font-size="16" fill="#C9372C" letter-spacing="2">PANCHO</text>
+  </g>
+</svg>

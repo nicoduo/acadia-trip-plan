@@ -1,0 +1,10 @@
+{
+  "name": "Expediente Pancho",
+  "short_name": "Pancho",
+  "description": "¿Quién conoce mejor a Pancho? Trivia entre amigos.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#221C17",
+  "theme_color": "#221C17",
+  "icons": [{ "src": "icon.svg", "sizes": "any", "type": "image/svg+xml" }]
+}
