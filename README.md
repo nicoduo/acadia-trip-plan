@@ -1,10 +1,10 @@
-# Games home + Acadia trip plan
+# Juegos Nico
 
 One zero-dependency Node server, three things:
 
 | Path | What |
 |---|---|
-| `/` | **Juegos** — a phone-friendly home linking every game (`home/index.html`) |
+| `/` | **Juegos Nico** — a phone-friendly home linking every game (`home/index.html`) |
 | `/game` | **La Palabra Asesina** (see below) |
 | `/acadia` | The original Acadia trip plan, 8–11 October 2026 (`index.html`) |
 

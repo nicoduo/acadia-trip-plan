@@ -11,7 +11,8 @@ for two adults and a three-year-old. It exists in two places:
 1. A **Cowork artifact** (`acadia-toddler-oct-2026`) — the private version, with booking details.
 2. A **deployable repo** — the public version, booking details stripped.
 
-**The site is live: https://acadia-trip-plan-production.up.railway.app**
+**The site is live: https://juegos-nico.up.railway.app** (renamed 24 Dec 2026; the old
+`acadia-trip-plan-production.up.railway.app` domain no longer resolves). The trip plan is at `/acadia`.
 
 Repo on GitHub, deployed to Railway, tiles confirmed rendering. Nothing is blocking.
 
@@ -26,7 +27,7 @@ Repo on GitHub, deployed to Railway, tiles confirmed rendering. Nothing is block
 | Local git repo, two commits on `main` | Done |
 | GitHub repo [`nicoduo/acadia-trip-plan`](https://github.com/nicoduo/acadia-trip-plan) | **Done** — public, pushed 16 Aug 2026 |
 | Railway project | Linked (`railway link -p 68e67fc9… -e 5d9cf4b0…`) |
-| Railway service + deploy + domain | **Done** — service `acadia-trip-plan` ● Online, domain generated |
+| Railway service + deploy + domain | **Done** — service `juegos-nico` (was `acadia-trip-plan`) ● Online, domain `juegos-nico.up.railway.app` |
 
 ### The GitHub blocker — resolved, and the original diagnosis was wrong
 

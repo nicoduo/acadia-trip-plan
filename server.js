@@ -72,7 +72,7 @@ const server = http.createServer(async (req, res) => {
 });
 
 server.listen(PORT, () => {
-  console.log(`Juegos + Acadia trip plan listening on :${PORT}`);
+  console.log(`Juegos Nico listening on :${PORT}`);
 });
 
 // Railway sends SIGTERM on redeploy; exit cleanly so there's no dropped request.
