@@ -6,7 +6,7 @@
 <meta name="theme-color" content="#14161c">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<title>Palabra Secreta</title>
+<title>La Palabra Asesina</title>
 <style>
   :root {
     --bg: #14161c; --card: #1e2129; --card2: #262a34; --line: #343946;
@@ -200,7 +200,7 @@
     app.innerHTML = `
       <div class="row spread">
         <div>
-          <div class="muted small">Palabra Secreta${code ? ` · <b>${esc(code)}</b>` : ''}</div>
+          <div class="muted small">La Palabra Asesina${code ? ` · <b>${esc(code)}</b>` : ''}</div>
           <h1>${opts.title || ''}</h1>
         </div>
         ${opts.right || ''}
@@ -215,8 +215,9 @@
 
   function renderHome() {
     shell(`
-      <p class="muted">Un juego para jugar desde el celular. Cada uno recibe un objetivo secreto y una palabra secreta.
-      Hacé que tu objetivo diga tu palabra y queda eliminado: heredás su objetivo.</p>
+      <p class="muted">El juego para jugar en una cena sin que nadie se entere. Cada uno escribe su nombre y una palabra;
+      se sortean, y te toca un objetivo secreto y una palabra secreta. Hacé que tu objetivo diga tu palabra y queda
+      eliminado: heredás sus papeles. Gana el último vivo.</p>
 
       <div class="card">
         <h2 style="margin-top:0">Unirse a una partida</h2>
@@ -231,7 +232,7 @@
         <p class="muted small">Vas a recibir un código y un link para compartir. Podés jugar vos también, o solo organizar.</p>
         <button id="create">Crear partida nueva</button>
       </div>
-    `, { title: 'Palabra Secreta' });
+    `, { title: 'La Palabra Asesina' });
 
     app.querySelector('#joinForm').onsubmit = e => {
       e.preventDefault();
@@ -261,6 +262,9 @@
         <form id="nameForm">
           <label class="small muted">Tu nombre (como te conocen tus amigos)</label>
           <input name="name" maxlength="24" autocomplete="given-name" placeholder="ej. Flor" required autofocus>
+          <label class="small muted" style="display:block;margin-top:14px">Tu palabra para el bol</label>
+          <input name="word" maxlength="40" autocomplete="off" placeholder="ej. jirafa, helicóptero, Rafa Nadal" required>
+          <p class="muted small">Ni muy cotidiana ni muy extraña. Ojo: te puede tocar a vos.</p>
           <button class="primary" type="submit">Entrar a la partida ${esc(code)}</button>
         </form>
       </div>
@@ -268,9 +272,9 @@
 
     app.querySelector('#nameForm').onsubmit = e => {
       e.preventDefault();
-      const name = e.target.name.value;
+      const name = e.target.name.value, word = e.target.word.value;
       run(async () => {
-        const r = await api('POST', `/api/game/${code}/join`, { name });
+        const r = await api('POST', `/api/game/${code}/join`, { name, word });
         token = r.token; store.set(`tw:${code}:token`, token);
       });
     };
@@ -282,13 +286,15 @@
         <p>Entraste como <b>${esc(game.me.name)}</b>. Esperando a que el anfitrión arranque.</p>
         <p class="muted small pulse">Dejá esta página abierta: acá van a aparecer tu objetivo y tu palabra.</p>
       </div>
+      ${ownWordCard()}
       ${playersCard(false)}
       <button class="ghost" data-action="share">Invitar a más gente</button>`, { title: 'Sala de espera' });
+    bindWordForm();
   }
 
   function renderHostLobby() {
     const me = game.me;
-    const words = wordsDraft ?? (game.words.length ? game.words : game.defaultWords).join('\n');
+    const words = wordsDraft ?? game.words.join('\n');
     const n = game.players.length;
     shell(`
       <div class="card accent">
@@ -298,25 +304,30 @@
         <button class="ghost" data-action="copyhost">Copiar mi link de anfitrión (para abrir esto en otro dispositivo)</button>
       </div>
 
-      ${me ? `<div class="banner ok">Vos también jugás como <b>${esc(me.name)}</b>.</div>`
+      ${me ? `<div class="banner ok">Vos también jugás como <b>${esc(me.name)}</b>.</div>${ownWordCard()}`
             : `<div class="card">
                  <p class="muted small">¿Querés jugar además de organizar?</p>
-                 <form id="nameForm" class="row">
+                 <form id="nameForm">
                    <input name="name" maxlength="24" placeholder="Tu nombre" required>
-                   <button class="inline primary" type="submit">Entrar</button>
+                   <input name="word" maxlength="40" autocomplete="off" placeholder="Tu palabra para el bol" required>
+                   <button class="primary" type="submit">Entrar</button>
                  </form>
                </div>`}
 
       ${playersCard(true)}
 
       <div class="card">
-        <h2 style="margin-top:0">Palabras</h2>
-        <p class="muted small">Una por línea. Cada jugador recibe una al azar. Editalas o dejá las que vienen.</p>
-        <textarea id="words">${esc(words)}</textarea>
-        <div class="row">
-          <button class="inline" data-action="savewords">Guardar palabras</button>
-          <button class="inline ghost" data-action="resetwords">Volver a las de siempre</button>
-        </div>
+        <h2 style="margin-top:0">El bol de palabras</h2>
+        <p class="muted small">Cada jugador ya puso una palabra al entrar (${game.bowlSize} en el bol). Si querés, agregá
+          palabras extra acá, una por línea. Se sortean todas juntas; nadie recibe la suya.</p>
+        <details>
+          <summary>Palabras extra (opcional)</summary>
+          <textarea id="words" placeholder="una por línea">${esc(words)}</textarea>
+          <div class="row">
+            <button class="inline" data-action="savewords">Guardar</button>
+            <button class="inline ghost" data-action="resetwords">Borrar extras</button>
+          </div>
+        </details>
       </div>
 
       <button class="primary" data-action="start" ${n < 3 ? 'disabled' : ''}>
@@ -325,14 +336,33 @@
 
     const ta = app.querySelector('#words');
     ta.oninput = () => { wordsDraft = ta.value; };
+    bindWordForm();
     const f = app.querySelector('#nameForm');
     if (f) f.onsubmit = e => {
       e.preventDefault();
       run(async () => {
-        const r = await api('POST', `/api/game/${code}/join`, { name: e.target.name.value });
+        const r = await api('POST', `/api/game/${code}/join`, { name: e.target.name.value, word: e.target.word.value });
         token = r.token; store.set(`tw:${code}:token`, token);
       });
     };
+  }
+
+  function ownWordCard() {
+    const me = game.me;
+    if (!me || game.status !== 'lobby') return '';
+    return `<div class="card">
+      <div class="muted small">Tu palabra para el bol</div>
+      <form id="wordForm" class="row" style="margin-top:6px">
+        <input name="word" maxlength="40" autocomplete="off" value="${esc(me.ownWord || '')}" required>
+        <button class="inline" type="submit">Cambiar</button>
+      </form>
+      <p class="muted small">Ni muy cotidiana ni muy extraña. Alguien va a tener que hacer que otro la diga, y capaz te toca a vos.</p>
+    </div>`;
+  }
+
+  function bindWordForm() {
+    const f = app.querySelector('#wordForm');
+    if (f) f.onsubmit = e => { e.preventDefault(); run(async () => { await act('setword', { word: e.target.word.value }); toast('Palabra cambiada'); }); };
   }
 
   function playersCard(hostControls) {
@@ -359,7 +389,9 @@
     if (!me.alive) {
       top = `<div class="card">
         <h2 style="margin-top:0">Quedaste afuera</h2>
-        <p>${me.eliminatedBy ? `Te cazó <b>${esc(me.eliminatedBy)}</b>.` : 'El anfitrión te eliminó.'} Igual podés seguir la partida acá abajo.</p>
+        <p>${me.eliminatedHow === 'accuse_fail' ? 'Acusaste mal: dijiste “palabra asesina” a quien no era.'
+             : me.eliminatedHow === 'accuse_ok' ? `<b>${esc(me.eliminatedBy)}</b> se dio cuenta de que eras su asesino.`
+             : me.eliminatedBy ? `Te cazó <b>${esc(me.eliminatedBy)}</b>.` : 'El anfitrión te eliminó.'} Igual podés seguir la partida acá abajo.</p>
       </div>`;
     } else if (me.pendingIn) {
       const killer = byId(me.pendingIn.killerId);
@@ -387,6 +419,18 @@
                <button class="inline ghost" data-action="withdraw" style="margin-left:8px">Cancelar</button></div>`
           : `<button class="primary" data-action="claim">¡${esc(me.target?.name)} la dijo!</button>
              <p class="muted small" style="margin-top:8px">Le va a llegar un aviso al celular para confirmar. Si lo niega, pedile al anfitrión que decida.</p>`}
+      </div>
+      <div class="card">
+        <details>
+          <summary>¡Palabra asesina! (acusar a tu asesino)</summary>
+          <p class="muted small">¿Te diste cuenta de quién te está cazando? Acusalo. Si acertás, queda eliminado. Si te equivocás, el eliminado sos vos.</p>
+          <div class="row" style="margin-top:6px">
+            <select id="accused" style="flex:1;font:inherit;padding:12px;border-radius:12px;background:#0f1115;color:var(--text);border:1px solid var(--line)">
+              ${game.players.filter(p => p.alive && p.id !== me.id).map(p => `<option value="${p.id}">${esc(p.name)}</option>`).join('')}
+            </select>
+            <button class="inline danger" data-action="accuse">¡Palabra asesina!</button>
+          </div>
+        </details>
       </div>` : '';
 
     shell(`${top}${secret}${playersCard(false)}${game.isHost ? `<h2>Controles del anfitrión</h2>${hostPanel()}` : ''}${logCard()}`, {
@@ -465,22 +509,23 @@
       if (e.type === 'start') return `<div>${t}Empezó la ronda ${e.round}</div>`;
       if (e.type === 'elim') return `<div>${t}<b>${esc(e.victim)}</b> quedó afuera${e.killer ? `, lo cazó <b>${esc(e.killer)}</b>` : ' (anfitrión)'}${e.word ? ` con “${esc(e.word)}”` : ''}</div>`;
       if (e.type === 'dispute') return `<div>${t}${esc(e.victim)} negó el reclamo de ${esc(e.killer)}</div>`;
+      if (e.type === 'accuse_ok') return `<div>${t}<b>${esc(e.killer)}</b> gritó “¡palabra asesina!” y acertó: <b>${esc(e.victim)}</b> queda afuera</div>`;
+      if (e.type === 'accuse_fail') return `<div>${t}<b>${esc(e.victim)}</b> acusó a ${esc(e.accused)} y se equivocó: queda afuera</div>`;
       return '';
     }).join('')}</div></div>`;
   }
 
   function rules() {
     alert(
-`CÓMO SE JUEGA
+`LA PALABRA ASESINA
 
-1. Todos entran desde el celular con el código de la partida.
-2. Cuando el anfitrión arranca, recibís un OBJETIVO secreto (otro jugador) y una PALABRA secreta.
-3. Hacé que tu objetivo diga tu palabra en una charla normal. No vale decirle la palabra, deletrearla ni "decí banana".
-4. Cuando la dice, tocá "¡la dijo!": confirma desde su celular y queda afuera.
-5. Heredás su objetivo y su palabra. Seguí cazando.
-6. Gana el último que queda.
-
-A vos también te están cazando. Cuidado con lo que decís.`);
+1. Cada uno entra desde el celular con el código, pone su nombre y una palabra para el bol: ni muy cotidiana ni muy extraña (jirafa, helicóptero, Rafa Nadal). Ojo, te puede tocar a vos.
+2. Cuando el anfitrión arranca, se sortean los papeles: te toca un OBJETIVO secreto y una PALABRA secreta.
+3. A cenar. Hacé que tu objetivo diga tu palabra en una charla normal. No vale decirle la palabra ni "decí jirafa".
+4. Cuando la dice, tocá "¡la dijo!": confirma desde su celular y queda eliminado. Vos heredás sus papeles: a por el siguiente.
+5. Hay que disimular. Si la persona que intentás eliminar se da cuenta de que sos su asesino y te dice "¡palabra asesina!", el eliminado sos vos.
+6. Pero no vale gritar "palabra asesina" a lo loco: si acusás a quien no era, quedás eliminado.
+7. Gana el último vivo.`);
   }
 
   // ---------- events ----------
@@ -492,7 +537,7 @@ A vos también te están cazando. Cuidado con lo que decís.`);
     e.preventDefault();
     const a = el.dataset.action;
     if (a === 'rules') return rules();
-    if (a === 'share') return share(`Sumate a mi partida de Palabra Secreta, código ${code}`, joinUrl());
+    if (a === 'share') return share(`Sumate a mi partida de La Palabra Asesina, código ${code}`, joinUrl());
     if (a === 'copyhost') return copy(`${joinUrl()}?host=${hostKey}`, 'Link de anfitrión copiado');
     if (a === 'copyrejoin') return copy(`${joinUrl()}?t=${el.dataset.token}`, 'Link copiado');
     if (a === 'savewords') return run(async () => { await act('words', { words: (wordsDraft ?? '').split('\n') }); wordsDraft = null; toast('Palabras guardadas'); });
@@ -508,6 +553,16 @@ A vos también te están cazando. Cuidado con lo que decís.`);
       return run(() => act('claim'));
     }
     if (a === 'withdraw') return run(() => act('withdraw'));
+    if (a === 'accuse') {
+      const id = app.querySelector('#accused')?.value;
+      const p = byId(id);
+      if (!p) return;
+      if (!confirm(`¿Acusar a ${p.name} de ser tu asesino? Si te equivocás, quedás afuera.`)) return;
+      return run(async () => {
+        const r = await act('accuse', { playerId: id });
+        alert(r.right ? `¡Acertaste! ${p.name} era tu asesino y queda eliminado.` : `No era ${p.name}. Quedaste afuera.`);
+      });
+    }
     if (a === 'respond') return run(() => act('respond', { accept: el.dataset.accept === '1' }));
     if (a === 'eliminate') {
       const p = byId(el.dataset.id);

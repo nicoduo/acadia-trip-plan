@@ -21,22 +21,24 @@ plan treats those as the whole trip rather than pretending it's a long weekend.
 - **A Seal Cove vs Ellsworth comparison** showing the total driving comes out about even,
   so the choice rests on what the lodging itself gives you rather than proximity.
 
-## Palabra Secreta (party game) — `/game`
+## La Palabra Asesina (party game) — `/game`
 
-The same server also hosts **Palabra Secreta**, a phone-first party game. The whole interface,
-the messages and the default word list are in Spanish (rioplatense "vos" forms). Everyone gets a secret
-target (another player) and a secret word; get your target to say your word and they're out,
-and you inherit their target and word. Last one standing wins.
+The same server also hosts **La Palabra Asesina**, a phone-first version of the dinner-table game
+(two bowls: everyone's name and a word each person wrote; you draw one of each and must get your
+target to say your word). The whole interface is in Spanish (rioplatense "vos" forms).
 
-- **Host:** open `/game`, tap *Create a new game*, share the code or join link. Edit the word
-  list if you like, then *Start* (minimum 3 players). The host can also play.
-- **Players:** open `/game` on a phone, enter the code and a name. Once the game starts, the
-  page shows their target and word behind a tap-to-reveal cover.
-- **Kills:** the hunter taps *"X said it!"*; the target gets a confirm/dispute prompt on their
-  phone. The host sees pending claims and can rule anyone out directly. Host also gets per-player
-  rejoin links in case someone loses their page.
-- **After:** *Play again* re-deals targets and words to the same players; *Back to lobby* lets
-  more people join.
+- **Host:** open `/game`, tap *Crear partida nueva*, share the code or join link. Optionally add
+  extra words to the bowl, then *Empezar* (minimum 3 players). The host can also play.
+- **Players:** open `/game` on a phone, enter the code, a name and a word for the bowl. Once the
+  game starts, the page shows their target and word behind a tap-to-reveal cover. Nobody draws
+  the word they wrote themselves (when the bowl allows it).
+- **Kills:** the hunter taps *"¡X la dijo!"*; the target gets a confirm/dispute prompt on their
+  phone. The host sees pending claims and can rule anyone out directly.
+- **"¡Palabra asesina!":** a player who thinks they know their hunter can accuse them. Right: the
+  hunter is out. Wrong: the accuser is out. Whoever was hunting the eliminated player inherits
+  their target and word.
+- **After:** *Jugar de nuevo* re-deals targets and words to the same players; *Volver a la sala*
+  lets more people join. The host also gets per-player rejoin links.
 
 The code is `game/game.js` (JSON API under `/api/game`, no dependencies) and `game/index.html`
 (the client; polls every 3 s, no websockets). State is kept in memory and mirrored to

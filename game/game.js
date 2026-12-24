@@ -102,6 +102,10 @@ function cleanName(s) {
   return String(s || '').replace(/\s+/g, ' ').trim().slice(0, 24);
 }
 
+function cleanWord(w) {
+  return String(w || '').replace(/\s+/g, ' ').trim().slice(0, 40);
+}
+
 function cleanWords(list) {
   const seen = new Set();
   const out = [];
@@ -121,15 +125,33 @@ function alive(g) { return g.players.filter(p => p.alive); }
 function findByToken(g, t) { return t ? g.players.find(p => p.token === t) : null; }
 
 // Assign a ring of targets and a word to every living player.
+// The bowl holds every player's own word (alive or not) plus the host's extra
+// words; defaults only top it up if the bowl is smaller than the table.
 function assignRound(g) {
   const ring = shuffle(alive(g));
-  const pool = shuffle(g.words.length ? g.words : DEFAULT_WORDS);
+  const bowl = cleanWords([
+    ...g.players.map(p => p.ownWord),
+    ...g.words,
+  ]);
+  const filler = shuffle(DEFAULT_WORDS).filter(w => !bowl.some(b => b.toLowerCase() === w.toLowerCase()));
+  while (bowl.length < ring.length && filler.length) bowl.push(filler.pop());
+
+  // Try a few deals so nobody draws the word they wrote themselves.
+  let deal = null;
+  for (let attempt = 0; attempt < 30; attempt++) {
+    const d = shuffle(bowl).slice(0, ring.length);
+    const clash = d.some((w, i) => ring[i].ownWord && w.toLowerCase() === ring[i].ownWord.toLowerCase());
+    deal = d;
+    if (!clash) break;
+  }
+
   ring.forEach((p, i) => {
     p.targetId = ring[(i + 1) % ring.length].id;
-    p.word = pool[i % pool.length];
+    p.word = deal[i];
     p.kills = 0;
     p.eliminatedBy = null;
     p.eliminatedAt = null;
+    p.eliminatedHow = null;
   });
   g.claims = [];
 }
@@ -143,34 +165,29 @@ function finishIfOver(g) {
   }
 }
 
-function eliminate(g, victim, killer) {
+// Remove `victim` from the ring. Whoever was hunting the victim inherits the
+// victim's target and word. `killer` only gets the credit (it is the hunter
+// for a normal kill, the accuser for a correct accusation, null otherwise).
+function eliminate(g, victim, killer, how, extra = {}) {
   if (!victim.alive) return;
+  const hunter = g.players.find(p => p.alive && p.id !== victim.id && p.targetId === victim.id) || null;
   victim.alive = false;
   victim.eliminatedAt = Date.now();
   victim.eliminatedBy = killer ? killer.id : null;
-  if (killer && killer.alive) {
-    killer.kills = (killer.kills || 0) + 1;
-    // Inherit the victim's target and word (unless the victim was hunting the killer).
-    if (victim.targetId !== killer.id) {
-      killer.targetId = victim.targetId;
-      killer.word = victim.word;
-    }
-  } else {
-    // Host-eliminated: whoever was hunting the victim moves on to the victim's target.
-    const hunter = g.players.find(p => p.alive && p.targetId === victim.id);
-    if (hunter && victim.targetId !== hunter.id) {
-      hunter.targetId = victim.targetId;
-      hunter.word = victim.word;
-    }
+  victim.eliminatedHow = how;
+  if (killer && killer.alive) killer.kills = (killer.kills || 0) + 1;
+  if (hunter && victim.targetId && victim.targetId !== hunter.id) {
+    hunter.targetId = victim.targetId;
+    hunter.word = victim.word;
   }
   victim.targetId = null;
   g.claims = g.claims.filter(c => c.killerId !== victim.id && c.victimId !== victim.id);
   g.log.unshift({
     at: Date.now(),
-    type: 'elim',
+    type: how,
     victim: victim.name,
     killer: killer ? killer.name : null,
-    word: killer ? (victim.eliminatedWord || null) : null,
+    ...extra,
   });
   g.log = g.log.slice(0, 50);
   finishIfOver(g);
@@ -179,7 +196,7 @@ function eliminate(g, victim, killer) {
 // ---------- views ----------
 
 function publicPlayer(p) {
-  return { id: p.id, name: p.name, alive: p.alive, kills: p.kills || 0, joinedAt: p.joinedAt };
+  return { id: p.id, name: p.name, alive: p.alive, kills: p.kills || 0, joinedAt: p.joinedAt, hasWord: !!p.ownWord };
 }
 
 function view(g, { player, isHost }) {
@@ -192,14 +209,14 @@ function view(g, { player, isHost }) {
     winnerId: g.winnerId || null,
     log: g.log,
     isHost,
-    wordCount: (g.words.length ? g.words : DEFAULT_WORDS).length,
+    bowlSize: cleanWords([...g.players.map(p => p.ownWord), ...g.words]).length,
   };
   if (isHost) {
     base.words = g.words;
     base.defaultWords = DEFAULT_WORDS;
     base.claims = g.claims;
     base.secrets = g.players.map(p => ({
-      id: p.id, targetId: p.targetId, word: p.word, rejoinToken: p.token,
+      id: p.id, targetId: p.targetId, word: p.word, ownWord: p.ownWord, rejoinToken: p.token,
     }));
   }
   if (player) {
@@ -209,7 +226,9 @@ function view(g, { player, isHost }) {
       name: player.name,
       alive: player.alive,
       kills: player.kills || 0,
+      ownWord: player.ownWord || null,
       word: player.alive && g.status === 'playing' ? player.word : null,
+      eliminatedHow: player.eliminatedHow || null,
       target: target ? publicPlayer(target) : null,
       eliminatedBy: player.eliminatedBy
         ? (g.players.find(p => p.id === player.eliminatedBy) || {}).name || null
@@ -323,13 +342,41 @@ async function route(method, parts, query, body) {
         throw bad('Ya hay alguien con ese nombre, agregá una inicial');
       }
       if (g.players.length >= MAX_PLAYERS) throw bad('Esta partida está llena');
+      const ownWord = cleanWord(body.word);
+      if (ownWord.length < 2) throw bad('Escribí una palabra para el bol');
       const p = {
         id: token(6), token: token(), name, alive: true, kills: 0,
-        targetId: null, word: null, joinedAt: Date.now(),
+        targetId: null, word: null, ownWord, joinedAt: Date.now(),
       };
       g.players.push(p);
       touch(g);
       return { status: 201, body: { token: p.token, playerId: p.id, code: g.code } };
+    }
+
+    case 'setword': {
+      const me = requirePlayer(g, body, query);
+      if (g.status !== 'lobby') throw bad('La partida ya empezó, la palabra ya está en el bol');
+      const w = cleanWord(body.word);
+      if (w.length < 2) throw bad('Escribí una palabra');
+      me.ownWord = w;
+      touch(g);
+      return { status: 200, body: { ok: true } };
+    }
+
+    case 'accuse': {
+      const me = requirePlayer(g, body, query);
+      if (g.status !== 'playing') throw bad('La partida no está en curso');
+      if (!me.alive) throw bad('Estás afuera');
+      const accused = g.players.find(p => p.id === body.playerId);
+      if (!accused || !accused.alive || accused.id === me.id) throw bad('Elegí a otro jugador que siga vivo');
+      if (accused.targetId === me.id) {
+        eliminate(g, accused, me, 'accuse_ok');
+        touch(g);
+        return { status: 200, body: { ok: true, right: true } };
+      }
+      eliminate(g, me, null, 'accuse_fail', { accused: accused.name });
+      touch(g);
+      return { status: 200, body: { ok: true, right: false } };
     }
 
     case 'words': {
@@ -392,8 +439,7 @@ async function route(method, parts, query, body) {
       g.claims = g.claims.filter(c => c.id !== claim.id);
       const killer = g.players.find(p => p.id === claim.killerId);
       if (body.accept) {
-        me.eliminatedWord = claim.word;
-        eliminate(g, me, killer);
+        eliminate(g, me, killer, 'elim', { word: claim.word });
       } else {
         g.log.unshift({ at: Date.now(), type: 'dispute', victim: me.name, killer: killer ? killer.name : null });
         g.log = g.log.slice(0, 50);
@@ -407,9 +453,8 @@ async function route(method, parts, query, body) {
       if (g.status !== 'playing') throw bad('La partida no está en curso');
       const victim = g.players.find(p => p.id === body.playerId);
       if (!victim) throw bad('No existe ese jugador');
-      const killer = g.players.find(p => p.alive && p.targetId === victim.id) || null;
-      if (killer) victim.eliminatedWord = killer.word;
-      eliminate(g, victim, body.creditHunter === false ? null : killer);
+      const hunter = g.players.find(p => p.alive && p.targetId === victim.id) || null;
+      eliminate(g, victim, body.creditHunter === false ? null : hunter, 'elim', hunter ? { word: hunter.word } : {});
       touch(g);
       return { status: 200, body: { ok: true } };
     }
@@ -428,7 +473,7 @@ async function route(method, parts, query, body) {
       g.status = 'lobby';
       g.claims = [];
       g.winnerId = null;
-      for (const p of g.players) { p.alive = true; p.targetId = null; p.word = null; p.kills = 0; }
+      for (const p of g.players) { p.alive = true; p.targetId = null; p.word = null; p.kills = 0; p.eliminatedHow = null; }
       touch(g);
       return { status: 200, body: { ok: true } };
     }
