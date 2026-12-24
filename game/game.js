@@ -1,6 +1,6 @@
 'use strict';
 
-// Target Word — a phone-first party game server. Zero dependencies.
+// Palabra Secreta (Target Word) — a phone-first party game server. UI strings are Spanish. Zero dependencies.
 //
 // Rules implemented:
 //   * The host creates a game and shares the join link / code.
@@ -27,15 +27,15 @@ const GAME_TTL_MS = 7 * 24 * 60 * 60 * 1000;
 const MAX_PLAYERS = 60;
 
 const DEFAULT_WORDS = [
-  'banana', 'actually', 'weather', 'coffee', 'literally', 'pizza', 'elephant',
-  'sunscreen', 'lobster', 'moose', 'tide', 'hiking', 'blueberry', 'honestly',
-  'tomorrow', 'perfect', 'phone', 'battery', 'parking', 'breakfast', 'cheese',
-  'ocean', 'mountain', 'sunset', 'sunrise', 'tired', 'hungry', 'cold', 'map',
-  'photo', 'camera', 'seriously', 'awesome', 'water', 'bathroom', 'shoes',
-  'jacket', 'rain', 'wind', 'ticket', 'airport', 'car', 'music', 'birthday',
-  'dinner', 'lunch', 'snack', 'sleep', 'beautiful', 'amazing', 'basically',
-  'whatever', 'remember', 'favorite', 'movie', 'dog', 'cat', 'bear', 'tree',
-  'rock', 'trail', 'bridge', 'island', 'ice cream', 'popcorn', 'ketchup',
+  'banana', 'obvio', 'clima', 'café', 'literal', 'pizza', 'elefante', 'protector solar',
+  'langosta', 'alce', 'marea', 'caminata', 'arándano', 'posta', 'mañana', 'perfecto',
+  'celular', 'batería', 'estacionamiento', 'desayuno', 'queso', 'mar', 'montaña', 'atardecer',
+  'amanecer', 'cansado', 'hambre', 'frío', 'mapa', 'foto', 'cámara', 'en serio', 'genial',
+  'agua', 'baño', 'zapatillas', 'campera', 'lluvia', 'viento', 'pasaje', 'aeropuerto', 'auto',
+  'música', 'cumpleaños', 'cena', 'almuerzo', 'dormir', 'hermoso', 'increíble', 'básicamente',
+  'igual', 'acordate', 'favorito', 'película', 'perro', 'gato', 'oso', 'árbol', 'piedra',
+  'sendero', 'puente', 'isla', 'helado', 'pochoclo', 'ketchup', 'mate', 'dale', 'tipo', 'o sea',
+  'mirá', 'bárbaro', 'tranqui', 'después', 'nunca', 'siempre', 'capaz', 'buenísimo', 'fiaca',
 ];
 
 const games = new Map();
@@ -242,13 +242,13 @@ function readJson(req) {
     const chunks = [];
     req.on('data', c => {
       size += c.length;
-      if (size > 64 * 1024) { reject(new Error('body too large')); req.destroy(); return; }
+      if (size > 64 * 1024) { reject(new Error('cuerpo demasiado grande')); req.destroy(); return; }
       chunks.push(c);
     });
     req.on('end', () => {
       if (!chunks.length) return resolve({});
       try { resolve(JSON.parse(Buffer.concat(chunks).toString('utf8'))); }
-      catch { reject(new Error('invalid JSON')); }
+      catch { reject(new Error('JSON inválido')); }
     });
     req.on('error', reject);
   });
@@ -262,18 +262,18 @@ const forbidden = (msg = 'not allowed') => new HttpError(403, msg);
 
 function getGame(code) {
   const g = games.get(String(code || '').toUpperCase());
-  if (!g) throw new HttpError(404, 'No game with that code');
+  if (!g) throw new HttpError(404, 'No hay ninguna partida con ese código');
   return g;
 }
 
 function requireHost(g, body, query) {
   const key = body.hostKey || query.get('hostKey');
-  if (!key || key !== g.hostKey) throw forbidden('Host key required');
+  if (!key || key !== g.hostKey) throw forbidden('Hace falta la clave de anfitrión');
 }
 
 function requirePlayer(g, body, query) {
   const p = findByToken(g, body.token || query.get('token'));
-  if (!p) throw forbidden('Player token required');
+  if (!p) throw forbidden('Hace falta el token de jugador');
   return p;
 }
 
@@ -282,7 +282,7 @@ function requirePlayer(g, body, query) {
 async function route(method, parts, query, body) {
   // parts: path segments after /api/game
   if (parts.length === 0) {
-    if (method !== 'POST') throw new HttpError(405, 'POST to create a game');
+    if (method !== 'POST') throw new HttpError(405, 'Usá POST para crear una partida');
     sweep();
     const g = {
       code: newCode(),
@@ -306,23 +306,23 @@ async function route(method, parts, query, body) {
   const action = parts[1] || '';
 
   if (!action) {
-    if (method !== 'GET') throw new HttpError(405, 'GET only');
+    if (method !== 'GET') throw new HttpError(405, 'Solo GET');
     const isHost = query.get('hostKey') === g.hostKey;
     const player = findByToken(g, query.get('token'));
     return { status: 200, body: view(g, { player, isHost }) };
   }
 
-  if (method !== 'POST') throw new HttpError(405, 'POST only');
+  if (method !== 'POST') throw new HttpError(405, 'Solo POST');
 
   switch (action) {
     case 'join': {
-      if (g.status !== 'lobby') throw bad('This game has already started');
+      if (g.status !== 'lobby') throw bad('Esta partida ya empezó');
       const name = cleanName(body.name);
-      if (name.length < 1) throw bad('Enter a name');
+      if (name.length < 1) throw bad('Escribí un nombre');
       if (g.players.some(p => p.name.toLowerCase() === name.toLowerCase())) {
-        throw bad('Someone already has that name — add an initial');
+        throw bad('Ya hay alguien con ese nombre, agregá una inicial');
       }
-      if (g.players.length >= MAX_PLAYERS) throw bad('This game is full');
+      if (g.players.length >= MAX_PLAYERS) throw bad('Esta partida está llena');
       const p = {
         id: token(6), token: token(), name, alive: true, kills: 0,
         targetId: null, word: null, joinedAt: Date.now(),
@@ -341,7 +341,7 @@ async function route(method, parts, query, body) {
 
     case 'kick': {
       requireHost(g, body, query);
-      if (g.status !== 'lobby') throw bad('Use eliminate once the game has started');
+      if (g.status !== 'lobby') throw bad('Una vez empezada la partida, usá eliminar');
       g.players = g.players.filter(p => p.id !== body.playerId);
       touch(g);
       return { status: 200, body: { ok: true } };
@@ -349,11 +349,11 @@ async function route(method, parts, query, body) {
 
     case 'start': {
       requireHost(g, body, query);
-      if (g.status === 'playing') throw bad('Already playing');
+      if (g.status === 'playing') throw bad('Ya está en juego');
       if (body.words) g.words = cleanWords(body.words);
       // Starting again (new round) brings everyone back.
       for (const p of g.players) p.alive = true;
-      if (g.players.length < 3) throw bad('You need at least 3 players');
+      if (g.players.length < 3) throw bad('Hacen falta al menos 3 jugadores');
       g.status = 'playing';
       g.round += 1;
       g.winnerId = null;
@@ -366,11 +366,11 @@ async function route(method, parts, query, body) {
 
     case 'claim': {
       const me = requirePlayer(g, body, query);
-      if (g.status !== 'playing') throw bad('The game is not running');
-      if (!me.alive) throw bad('You are out');
+      if (g.status !== 'playing') throw bad('La partida no está en curso');
+      if (!me.alive) throw bad('Estás afuera');
       const target = g.players.find(p => p.id === me.targetId);
-      if (!target || !target.alive) throw bad('No target');
-      if (g.claims.some(c => c.killerId === me.id)) throw bad('Waiting on your target');
+      if (!target || !target.alive) throw bad('No tenés objetivo');
+      if (g.claims.some(c => c.killerId === me.id)) throw bad('Esperando a tu objetivo');
       g.claims.push({
         id: token(6), killerId: me.id, victimId: target.id, word: me.word, at: Date.now(),
       });
@@ -388,7 +388,7 @@ async function route(method, parts, query, body) {
     case 'respond': {
       const me = requirePlayer(g, body, query);
       const claim = g.claims.find(c => c.victimId === me.id);
-      if (!claim) throw bad('Nothing to answer');
+      if (!claim) throw bad('No hay nada que responder');
       g.claims = g.claims.filter(c => c.id !== claim.id);
       const killer = g.players.find(p => p.id === claim.killerId);
       if (body.accept) {
@@ -404,9 +404,9 @@ async function route(method, parts, query, body) {
 
     case 'eliminate': {
       requireHost(g, body, query);
-      if (g.status !== 'playing') throw bad('The game is not running');
+      if (g.status !== 'playing') throw bad('La partida no está en curso');
       const victim = g.players.find(p => p.id === body.playerId);
-      if (!victim) throw bad('No such player');
+      if (!victim) throw bad('No existe ese jugador');
       const killer = g.players.find(p => p.alive && p.targetId === victim.id) || null;
       if (killer) victim.eliminatedWord = killer.word;
       eliminate(g, victim, body.creditHunter === false ? null : killer);
@@ -434,7 +434,7 @@ async function route(method, parts, query, body) {
     }
 
     default:
-      throw new HttpError(404, 'Unknown action');
+      throw new HttpError(404, 'Acción desconocida');
   }
 }
 
@@ -477,9 +477,9 @@ async function handle(req, res) {
       const out = await route(req.method, parts, u.searchParams, body || {});
       send(res, out.status, out.body);
     } catch (e) {
-      const status = e.status || (e.message === 'invalid JSON' || e.message === 'body too large' ? 400 : 500);
+      const status = e.status || (e.message === 'JSON inválido' || e.message === 'cuerpo demasiado grande' ? 400 : 500);
       if (status === 500) console.error('game:', e);
-      send(res, status, { error: status === 500 ? 'Server error' : e.message });
+      send(res, status, { error: status === 500 ? 'Error del servidor' : e.message });
     }
     return true;
   }

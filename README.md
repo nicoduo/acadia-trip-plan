@@ -21,9 +21,10 @@ plan treats those as the whole trip rather than pretending it's a long weekend.
 - **A Seal Cove vs Ellsworth comparison** showing the total driving comes out about even,
   so the choice rests on what the lodging itself gives you rather than proximity.
 
-## Target Word (party game) — `/game`
+## Palabra Secreta (party game) — `/game`
 
-The same server also hosts **Target Word**, a phone-first party game. Everyone gets a secret
+The same server also hosts **Palabra Secreta**, a phone-first party game. The whole interface,
+the messages and the default word list are in Spanish (rioplatense "vos" forms). Everyone gets a secret
 target (another player) and a secret word; get your target to say your word and they're out,
 and you inherit their target and word. Last one standing wins.
 
