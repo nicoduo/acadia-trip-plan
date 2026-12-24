@@ -104,10 +104,13 @@ Deployment is finished. All of the following are done:
    error** — it appears on every build and the deploy succeeds regardless. Don't chase it.
 4. ~~Generate a domain and confirm tiles render~~ — both good, see above.
 
-**Redeploy** after editing `index.html`: `railway up --ci -y` from the repo directory. The GitHub
-repo is *not* wired to Railway as a deploy source — pushing to `main` alone will **not** redeploy.
-Either always deploy via the CLI, or connect the repo in the Railway dashboard to get
-push-to-deploy. Right now git and the live site can drift apart silently; that's the one trap left.
+**Redeploy (updated 24 Dec 2026):** the service is now connected to GitHub as its source —
+`nicoduo/acadia-trip-plan`, branch `claude/magical-brahmagupta-jfqdqx` — so a push to **that
+branch** redeploys automatically. `main` does not yet contain the game; merge the branch into
+`main` and switch the service's branch in the Railway dashboard if you want `main` to be the deploy
+source. The service also has a 1 GB volume mounted at `/data` with `DATA_DIR=/data`, so games of
+La Palabra Asesina (`/game`, see README) survive redeploys. The sibling service `bleff` in the same
+project follows the same pattern (same repo, its own branch, root directory `/bleff`).
 
 If a future build fails: `railway logs --build`.
 
