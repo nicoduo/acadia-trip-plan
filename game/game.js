@@ -1,0 +1,492 @@
+'use strict';
+
+// Target Word — a phone-first party game server. Zero dependencies.
+//
+// Rules implemented:
+//   * The host creates a game and shares the join link / code.
+//   * Players join on their phones with a name.
+//   * On start, players are shuffled into a ring. Each player's target is the
+//     next player in the ring, and each player gets a secret word.
+//   * To eliminate your target you must get them to say your word. You then
+//     file a claim; the target confirms (or disputes) on their phone. The host
+//     can also eliminate anyone directly to settle disputes.
+//   * When a player is eliminated, their hunter inherits their target AND
+//     their word. Last player standing wins.
+//
+// State lives in memory and is mirrored to DATA_DIR/games.json so a restart
+// doesn't wipe games mid-party. On Railway, mount a volume at DATA_DIR for
+// that mirror to survive redeploys.
+
+const fs = require('fs');
+const path = require('path');
+const crypto = require('crypto');
+
+const DATA_DIR = process.env.DATA_DIR || path.join(__dirname, '..', 'data');
+const DATA_FILE = path.join(DATA_DIR, 'games.json');
+const GAME_TTL_MS = 7 * 24 * 60 * 60 * 1000;
+const MAX_PLAYERS = 60;
+
+const DEFAULT_WORDS = [
+  'banana', 'actually', 'weather', 'coffee', 'literally', 'pizza', 'elephant',
+  'sunscreen', 'lobster', 'moose', 'tide', 'hiking', 'blueberry', 'honestly',
+  'tomorrow', 'perfect', 'phone', 'battery', 'parking', 'breakfast', 'cheese',
+  'ocean', 'mountain', 'sunset', 'sunrise', 'tired', 'hungry', 'cold', 'map',
+  'photo', 'camera', 'seriously', 'awesome', 'water', 'bathroom', 'shoes',
+  'jacket', 'rain', 'wind', 'ticket', 'airport', 'car', 'music', 'birthday',
+  'dinner', 'lunch', 'snack', 'sleep', 'beautiful', 'amazing', 'basically',
+  'whatever', 'remember', 'favorite', 'movie', 'dog', 'cat', 'bear', 'tree',
+  'rock', 'trail', 'bridge', 'island', 'ice cream', 'popcorn', 'ketchup',
+];
+
+const games = new Map();
+
+// ---------- persistence ----------
+
+function load() {
+  try {
+    const raw = JSON.parse(fs.readFileSync(DATA_FILE, 'utf8'));
+    for (const g of raw.games || []) games.set(g.code, g);
+    sweep();
+  } catch (e) {
+    if (e.code !== 'ENOENT') console.error('game: could not load state:', e.message);
+  }
+}
+
+let saveTimer = null;
+function scheduleSave() {
+  if (saveTimer) return;
+  saveTimer = setTimeout(() => {
+    saveTimer = null;
+    try {
+      fs.mkdirSync(DATA_DIR, { recursive: true });
+      const tmp = DATA_FILE + '.tmp';
+      fs.writeFileSync(tmp, JSON.stringify({ games: [...games.values()] }));
+      fs.renameSync(tmp, DATA_FILE);
+    } catch (e) {
+      console.error('game: could not save state:', e.message);
+    }
+  }, 250);
+}
+
+function sweep() {
+  const now = Date.now();
+  for (const [code, g] of games) if (now - g.updatedAt > GAME_TTL_MS) games.delete(code);
+}
+setInterval(() => { sweep(); scheduleSave(); }, 60 * 60 * 1000).unref();
+
+// ---------- helpers ----------
+
+const CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ'; // no I or O: they read as 1 and 0
+function newCode() {
+  for (let attempt = 0; attempt < 50; attempt++) {
+    let code = '';
+    const bytes = crypto.randomBytes(4);
+    for (let i = 0; i < 4; i++) code += CODE_ALPHABET[bytes[i] % CODE_ALPHABET.length];
+    if (!games.has(code)) return code;
+  }
+  throw new Error('could not allocate a game code');
+}
+
+const token = (n = 18) => crypto.randomBytes(n).toString('base64url');
+
+function shuffle(arr) {
+  const a = arr.slice();
+  for (let i = a.length - 1; i > 0; i--) {
+    const j = crypto.randomInt(i + 1);
+    [a[i], a[j]] = [a[j], a[i]];
+  }
+  return a;
+}
+
+function cleanName(s) {
+  return String(s || '').replace(/\s+/g, ' ').trim().slice(0, 24);
+}
+
+function cleanWords(list) {
+  const seen = new Set();
+  const out = [];
+  for (const w of Array.isArray(list) ? list : []) {
+    const t = String(w || '').replace(/\s+/g, ' ').trim().slice(0, 40);
+    const k = t.toLowerCase();
+    if (t && !seen.has(k)) { seen.add(k); out.push(t); }
+    if (out.length >= 500) break;
+  }
+  return out;
+}
+
+function touch(g) { g.updatedAt = Date.now(); scheduleSave(); }
+
+function alive(g) { return g.players.filter(p => p.alive); }
+
+function findByToken(g, t) { return t ? g.players.find(p => p.token === t) : null; }
+
+// Assign a ring of targets and a word to every living player.
+function assignRound(g) {
+  const ring = shuffle(alive(g));
+  const pool = shuffle(g.words.length ? g.words : DEFAULT_WORDS);
+  ring.forEach((p, i) => {
+    p.targetId = ring[(i + 1) % ring.length].id;
+    p.word = pool[i % pool.length];
+    p.kills = 0;
+    p.eliminatedBy = null;
+    p.eliminatedAt = null;
+  });
+  g.claims = [];
+}
+
+function finishIfOver(g) {
+  const left = alive(g);
+  if (left.length <= 1 && g.status === 'playing') {
+    g.status = 'finished';
+    g.winnerId = left.length ? left[0].id : null;
+    g.finishedAt = Date.now();
+  }
+}
+
+function eliminate(g, victim, killer) {
+  if (!victim.alive) return;
+  victim.alive = false;
+  victim.eliminatedAt = Date.now();
+  victim.eliminatedBy = killer ? killer.id : null;
+  if (killer && killer.alive) {
+    killer.kills = (killer.kills || 0) + 1;
+    // Inherit the victim's target and word (unless the victim was hunting the killer).
+    if (victim.targetId !== killer.id) {
+      killer.targetId = victim.targetId;
+      killer.word = victim.word;
+    }
+  } else {
+    // Host-eliminated: whoever was hunting the victim moves on to the victim's target.
+    const hunter = g.players.find(p => p.alive && p.targetId === victim.id);
+    if (hunter && victim.targetId !== hunter.id) {
+      hunter.targetId = victim.targetId;
+      hunter.word = victim.word;
+    }
+  }
+  victim.targetId = null;
+  g.claims = g.claims.filter(c => c.killerId !== victim.id && c.victimId !== victim.id);
+  g.log.unshift({
+    at: Date.now(),
+    type: 'elim',
+    victim: victim.name,
+    killer: killer ? killer.name : null,
+    word: killer ? (victim.eliminatedWord || null) : null,
+  });
+  g.log = g.log.slice(0, 50);
+  finishIfOver(g);
+}
+
+// ---------- views ----------
+
+function publicPlayer(p) {
+  return { id: p.id, name: p.name, alive: p.alive, kills: p.kills || 0, joinedAt: p.joinedAt };
+}
+
+function view(g, { player, isHost }) {
+  const base = {
+    code: g.code,
+    status: g.status,
+    round: g.round,
+    createdAt: g.createdAt,
+    players: g.players.map(publicPlayer),
+    winnerId: g.winnerId || null,
+    log: g.log,
+    isHost,
+    wordCount: (g.words.length ? g.words : DEFAULT_WORDS).length,
+  };
+  if (isHost) {
+    base.words = g.words;
+    base.defaultWords = DEFAULT_WORDS;
+    base.claims = g.claims;
+    base.secrets = g.players.map(p => ({
+      id: p.id, targetId: p.targetId, word: p.word, rejoinToken: p.token,
+    }));
+  }
+  if (player) {
+    const target = player.targetId ? g.players.find(p => p.id === player.targetId) : null;
+    base.me = {
+      id: player.id,
+      name: player.name,
+      alive: player.alive,
+      kills: player.kills || 0,
+      word: player.alive && g.status === 'playing' ? player.word : null,
+      target: target ? publicPlayer(target) : null,
+      eliminatedBy: player.eliminatedBy
+        ? (g.players.find(p => p.id === player.eliminatedBy) || {}).name || null
+        : null,
+      // Claim I filed that is awaiting my target's answer.
+      pendingOut: g.claims.find(c => c.killerId === player.id) || null,
+      // Claim filed against me that I need to answer.
+      pendingIn: g.claims.find(c => c.victimId === player.id) || null,
+    };
+  }
+  return base;
+}
+
+// ---------- HTTP plumbing ----------
+
+function send(res, status, body) {
+  const json = JSON.stringify(body);
+  res.writeHead(status, {
+    'Content-Type': 'application/json; charset=utf-8',
+    'Content-Length': Buffer.byteLength(json),
+    'Cache-Control': 'no-store',
+    'X-Content-Type-Options': 'nosniff',
+  });
+  res.end(json);
+}
+
+function readJson(req) {
+  return new Promise((resolve, reject) => {
+    let size = 0;
+    const chunks = [];
+    req.on('data', c => {
+      size += c.length;
+      if (size > 64 * 1024) { reject(new Error('body too large')); req.destroy(); return; }
+      chunks.push(c);
+    });
+    req.on('end', () => {
+      if (!chunks.length) return resolve({});
+      try { resolve(JSON.parse(Buffer.concat(chunks).toString('utf8'))); }
+      catch { reject(new Error('invalid JSON')); }
+    });
+    req.on('error', reject);
+  });
+}
+
+class HttpError extends Error {
+  constructor(status, message) { super(message); this.status = status; }
+}
+const bad = (msg) => new HttpError(400, msg);
+const forbidden = (msg = 'not allowed') => new HttpError(403, msg);
+
+function getGame(code) {
+  const g = games.get(String(code || '').toUpperCase());
+  if (!g) throw new HttpError(404, 'No game with that code');
+  return g;
+}
+
+function requireHost(g, body, query) {
+  const key = body.hostKey || query.get('hostKey');
+  if (!key || key !== g.hostKey) throw forbidden('Host key required');
+}
+
+function requirePlayer(g, body, query) {
+  const p = findByToken(g, body.token || query.get('token'));
+  if (!p) throw forbidden('Player token required');
+  return p;
+}
+
+// ---------- routes ----------
+
+async function route(method, parts, query, body) {
+  // parts: path segments after /api/game
+  if (parts.length === 0) {
+    if (method !== 'POST') throw new HttpError(405, 'POST to create a game');
+    sweep();
+    const g = {
+      code: newCode(),
+      hostKey: token(),
+      status: 'lobby',
+      round: 0,
+      createdAt: Date.now(),
+      updatedAt: Date.now(),
+      players: [],
+      words: cleanWords(body.words),
+      claims: [],
+      log: [],
+      winnerId: null,
+    };
+    games.set(g.code, g);
+    touch(g);
+    return { status: 201, body: { code: g.code, hostKey: g.hostKey } };
+  }
+
+  const g = getGame(parts[0]);
+  const action = parts[1] || '';
+
+  if (!action) {
+    if (method !== 'GET') throw new HttpError(405, 'GET only');
+    const isHost = query.get('hostKey') === g.hostKey;
+    const player = findByToken(g, query.get('token'));
+    return { status: 200, body: view(g, { player, isHost }) };
+  }
+
+  if (method !== 'POST') throw new HttpError(405, 'POST only');
+
+  switch (action) {
+    case 'join': {
+      if (g.status !== 'lobby') throw bad('This game has already started');
+      const name = cleanName(body.name);
+      if (name.length < 1) throw bad('Enter a name');
+      if (g.players.some(p => p.name.toLowerCase() === name.toLowerCase())) {
+        throw bad('Someone already has that name — add an initial');
+      }
+      if (g.players.length >= MAX_PLAYERS) throw bad('This game is full');
+      const p = {
+        id: token(6), token: token(), name, alive: true, kills: 0,
+        targetId: null, word: null, joinedAt: Date.now(),
+      };
+      g.players.push(p);
+      touch(g);
+      return { status: 201, body: { token: p.token, playerId: p.id, code: g.code } };
+    }
+
+    case 'words': {
+      requireHost(g, body, query);
+      g.words = cleanWords(body.words);
+      touch(g);
+      return { status: 200, body: { words: g.words } };
+    }
+
+    case 'kick': {
+      requireHost(g, body, query);
+      if (g.status !== 'lobby') throw bad('Use eliminate once the game has started');
+      g.players = g.players.filter(p => p.id !== body.playerId);
+      touch(g);
+      return { status: 200, body: { ok: true } };
+    }
+
+    case 'start': {
+      requireHost(g, body, query);
+      if (g.status === 'playing') throw bad('Already playing');
+      if (body.words) g.words = cleanWords(body.words);
+      // Starting again (new round) brings everyone back.
+      for (const p of g.players) p.alive = true;
+      if (g.players.length < 3) throw bad('You need at least 3 players');
+      g.status = 'playing';
+      g.round += 1;
+      g.winnerId = null;
+      g.log = [];
+      assignRound(g);
+      g.log.unshift({ at: Date.now(), type: 'start', round: g.round });
+      touch(g);
+      return { status: 200, body: { ok: true } };
+    }
+
+    case 'claim': {
+      const me = requirePlayer(g, body, query);
+      if (g.status !== 'playing') throw bad('The game is not running');
+      if (!me.alive) throw bad('You are out');
+      const target = g.players.find(p => p.id === me.targetId);
+      if (!target || !target.alive) throw bad('No target');
+      if (g.claims.some(c => c.killerId === me.id)) throw bad('Waiting on your target');
+      g.claims.push({
+        id: token(6), killerId: me.id, victimId: target.id, word: me.word, at: Date.now(),
+      });
+      touch(g);
+      return { status: 200, body: { ok: true } };
+    }
+
+    case 'withdraw': {
+      const me = requirePlayer(g, body, query);
+      g.claims = g.claims.filter(c => c.killerId !== me.id);
+      touch(g);
+      return { status: 200, body: { ok: true } };
+    }
+
+    case 'respond': {
+      const me = requirePlayer(g, body, query);
+      const claim = g.claims.find(c => c.victimId === me.id);
+      if (!claim) throw bad('Nothing to answer');
+      g.claims = g.claims.filter(c => c.id !== claim.id);
+      const killer = g.players.find(p => p.id === claim.killerId);
+      if (body.accept) {
+        me.eliminatedWord = claim.word;
+        eliminate(g, me, killer);
+      } else {
+        g.log.unshift({ at: Date.now(), type: 'dispute', victim: me.name, killer: killer ? killer.name : null });
+        g.log = g.log.slice(0, 50);
+      }
+      touch(g);
+      return { status: 200, body: { ok: true } };
+    }
+
+    case 'eliminate': {
+      requireHost(g, body, query);
+      if (g.status !== 'playing') throw bad('The game is not running');
+      const victim = g.players.find(p => p.id === body.playerId);
+      if (!victim) throw bad('No such player');
+      const killer = g.players.find(p => p.alive && p.targetId === victim.id) || null;
+      if (killer) victim.eliminatedWord = killer.word;
+      eliminate(g, victim, body.creditHunter === false ? null : killer);
+      touch(g);
+      return { status: 200, body: { ok: true } };
+    }
+
+    case 'end': {
+      requireHost(g, body, query);
+      g.status = 'finished';
+      g.finishedAt = Date.now();
+      g.claims = [];
+      touch(g);
+      return { status: 200, body: { ok: true } };
+    }
+
+    case 'lobby': {
+      requireHost(g, body, query);
+      g.status = 'lobby';
+      g.claims = [];
+      g.winnerId = null;
+      for (const p of g.players) { p.alive = true; p.targetId = null; p.word = null; p.kills = 0; }
+      touch(g);
+      return { status: 200, body: { ok: true } };
+    }
+
+    default:
+      throw new HttpError(404, 'Unknown action');
+  }
+}
+
+// ---------- static page ----------
+
+const PAGE = fs.readFileSync(path.join(__dirname, 'index.html'));
+const PAGE_ETAG = '"' + crypto.createHash('sha1').update(PAGE).digest('hex').slice(0, 16) + '"';
+
+function servePage(req, res) {
+  if (req.headers['if-none-match'] === PAGE_ETAG) { res.writeHead(304); return res.end(); }
+  res.writeHead(200, {
+    'Content-Type': 'text/html; charset=utf-8',
+    'Content-Length': PAGE.length,
+    'Cache-Control': 'no-cache',
+    ETag: PAGE_ETAG,
+    'X-Content-Type-Options': 'nosniff',
+    'Referrer-Policy': 'no-referrer',
+  });
+  if (req.method === 'HEAD') return res.end();
+  res.end(PAGE);
+}
+
+// Returns true if the request was handled.
+async function handle(req, res) {
+  const u = new URL(req.url || '/', 'http://localhost');
+  const p = u.pathname;
+
+  if (p === '/game' || p.startsWith('/game/')) {
+    if (req.method !== 'GET' && req.method !== 'HEAD') {
+      res.writeHead(405, { Allow: 'GET, HEAD' }); res.end(); return true;
+    }
+    servePage(req, res);
+    return true;
+  }
+
+  if (p === '/api/game' || p.startsWith('/api/game/')) {
+    const parts = p.split('/').filter(Boolean).slice(2); // drop 'api','game'
+    try {
+      const body = req.method === 'POST' ? await readJson(req) : {};
+      const out = await route(req.method, parts, u.searchParams, body || {});
+      send(res, out.status, out.body);
+    } catch (e) {
+      const status = e.status || (e.message === 'invalid JSON' || e.message === 'body too large' ? 400 : 500);
+      if (status === 500) console.error('game:', e);
+      send(res, status, { error: status === 500 ? 'Server error' : e.message });
+    }
+    return true;
+  }
+
+  return false;
+}
+
+load();
+
+module.exports = { handle, DEFAULT_WORDS };

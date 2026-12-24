@@ -1,0 +1,535 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#14161c">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<title>Target Word</title>
+<style>
+  :root {
+    --bg: #14161c; --card: #1e2129; --card2: #262a34; --line: #343946;
+    --text: #f1f2f5; --muted: #9aa1b1; --accent: #ffb347; --accent-ink: #1a1200;
+    --danger: #f06262; --ok: #4fd18b; --radius: 16px;
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; background: var(--bg); color: var(--text);
+    font: 17px/1.45 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; }
+  body { min-height: 100dvh; padding: env(safe-area-inset-top) 0 env(safe-area-inset-bottom); }
+  main { max-width: 520px; margin: 0 auto; padding: 20px 18px 48px; }
+  h1 { font-size: 28px; margin: 8px 0 4px; letter-spacing: -0.01em; }
+  h2 { font-size: 20px; margin: 24px 0 10px; }
+  p { margin: 8px 0; }
+  .muted { color: var(--muted); }
+  .small { font-size: 14px; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: 18px; margin: 14px 0; }
+  .card.accent { background: linear-gradient(160deg, #2a2415, #1e2129); border-color: #5a4a22; }
+  button, .btn { appearance: none; border: 0; border-radius: 12px; padding: 14px 18px; font: inherit; font-weight: 600;
+    background: var(--card2); color: var(--text); cursor: pointer; width: 100%; margin-top: 10px; }
+  button.primary { background: var(--accent); color: var(--accent-ink); }
+  button.danger { background: #3a2222; color: #ffb3b3; }
+  button.ok { background: #1f3b2d; color: #9ff0c4; }
+  button.ghost { background: transparent; color: var(--muted); border: 1px solid var(--line); }
+  button.inline { width: auto; padding: 8px 12px; margin: 0; font-size: 14px; }
+  button:disabled { opacity: .5; cursor: default; }
+  input, textarea { width: 100%; font: inherit; padding: 14px; border-radius: 12px; border: 1px solid var(--line);
+    background: #0f1115; color: var(--text); margin-top: 8px; }
+  input.code { text-transform: uppercase; letter-spacing: .3em; font-size: 24px; text-align: center; font-weight: 700; }
+  textarea { min-height: 140px; resize: vertical; font-size: 15px; }
+  .row { display: flex; gap: 10px; align-items: center; }
+  .row > * { margin-top: 0; }
+  .spread { justify-content: space-between; }
+  .codebox { font-size: 44px; font-weight: 800; letter-spacing: .25em; text-align: center; padding: 8px 0 0 .25em; }
+  ul.list { list-style: none; padding: 0; margin: 8px 0 0; }
+  ul.list li { display: flex; align-items: center; justify-content: space-between; gap: 10px;
+    padding: 10px 0; border-top: 1px solid var(--line); }
+  ul.list li:first-child { border-top: 0; }
+  .dead { color: var(--muted); text-decoration: line-through; }
+  .tag { font-size: 12px; padding: 3px 8px; border-radius: 999px; background: var(--card2); color: var(--muted); white-space: nowrap; }
+  .tag.alive { background: #1f3b2d; color: #9ff0c4; }
+  .tag.out { background: #3a2222; color: #ffb3b3; }
+  .tag.host { background: #3b3220; color: var(--accent); }
+  .secret { position: relative; border-radius: var(--radius); padding: 22px 18px; background: var(--card2);
+    text-align: center; margin-top: 14px; min-height: 150px; cursor: pointer; user-select: none; overflow: hidden; }
+  .secret .label { font-size: 13px; text-transform: uppercase; letter-spacing: .12em; color: var(--muted); }
+  .secret .big { font-size: 34px; font-weight: 800; margin: 4px 0 14px; line-height: 1.15; word-break: break-word; }
+  .secret .word { color: var(--accent); }
+  .secret .cover { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
+    background: var(--card2); font-weight: 600; color: var(--muted); }
+  .secret.revealed .cover { display: none; }
+  .banner { border-radius: 12px; padding: 12px 14px; margin: 12px 0; font-size: 15px; }
+  .banner.warn { background: #3b3220; color: #ffd79a; }
+  .banner.err { background: #3a2222; color: #ffb3b3; }
+  .banner.ok { background: #1f3b2d; color: #9ff0c4; }
+  .log { font-size: 14px; color: var(--muted); }
+  .log div { padding: 6px 0; border-top: 1px solid var(--line); }
+  .log div:first-child { border-top: 0; }
+  a { color: var(--accent); }
+  .footer { margin-top: 36px; text-align: center; }
+  .toast { position: fixed; left: 50%; bottom: 28px; transform: translateX(-50%); background: #fff; color: #111;
+    padding: 10px 16px; border-radius: 999px; font-size: 14px; font-weight: 600; opacity: 0; transition: opacity .2s; pointer-events: none; }
+  .toast.show { opacity: 1; }
+  details summary { cursor: pointer; color: var(--muted); font-size: 15px; padding: 6px 0; }
+  .pulse { animation: pulse 1.6s ease-in-out infinite; }
+  @keyframes pulse { 0%,100% { opacity: 1 } 50% { opacity: .55 } }
+</style>
+</head>
+<body>
+<main id="app"></main>
+<div class="toast" id="toast"></div>
+
+<script>
+(() => {
+  'use strict';
+
+  // ---------- state & routing ----------
+  const app = document.getElementById('app');
+  const POLL_MS = 3000;
+  let code = null, token = null, hostKey = null, game = null, pollTimer = null;
+  let revealed = false, wordsDraft = null, hostReveal = false, lastError = null;
+
+  const store = {
+    get: k => { try { return localStorage.getItem(k); } catch { return null; } },
+    set: (k, v) => { try { v == null ? localStorage.removeItem(k) : localStorage.setItem(k, v); } catch {} },
+  };
+
+  function parseLocation() {
+    const m = location.pathname.match(/^\/game\/([A-Za-z0-9]{4})\/?$/);
+    code = m ? m[1].toUpperCase() : null;
+    const q = new URLSearchParams(location.search);
+    if (code) {
+      if (q.get('host')) store.set(`tw:${code}:host`, q.get('host'));
+      if (q.get('t')) store.set(`tw:${code}:token`, q.get('t'));
+      if (q.get('host') || q.get('t')) history.replaceState(null, '', `/game/${code}`);
+      hostKey = store.get(`tw:${code}:host`);
+      token = store.get(`tw:${code}:token`);
+    }
+  }
+
+  function go(path) { history.pushState(null, '', path); boot(); }
+  window.addEventListener('popstate', boot);
+
+  // ---------- api ----------
+  async function api(method, path, body) {
+    const res = await fetch(path, {
+      method,
+      headers: body ? { 'Content-Type': 'application/json' } : {},
+      body: body ? JSON.stringify(body) : undefined,
+    });
+    let data = {};
+    try { data = await res.json(); } catch {}
+    if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
+    return data;
+  }
+  const act = (action, body = {}) =>
+    api('POST', `/api/game/${code}/${action}`, { ...body, token, hostKey });
+
+  async function refresh() {
+    if (!code) return;
+    const q = new URLSearchParams();
+    if (token) q.set('token', token);
+    if (hostKey) q.set('hostKey', hostKey);
+    try {
+      const next = await api('GET', `/api/game/${code}?${q}`);
+      lastError = null;
+      // If our stored host key is wrong the server just says isHost:false.
+      if (hostKey && !next.isHost) { hostKey = null; store.set(`tw:${code}:host`, null); }
+      // If the token is stale (host kicked us, or game gone) drop it.
+      if (token && !next.me) { token = null; store.set(`tw:${code}:token`, null); }
+      game = next;
+    } catch (e) {
+      lastError = e.message;
+      if (/No game/.test(e.message)) game = null;
+    }
+    render();
+  }
+
+  function startPolling() {
+    stopPolling();
+    pollTimer = setInterval(() => { if (!document.hidden) refresh(); }, POLL_MS);
+  }
+  function stopPolling() { if (pollTimer) clearInterval(pollTimer); pollTimer = null; }
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) refresh(); });
+
+  // ---------- helpers ----------
+  const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[c]));
+  function toast(msg) {
+    const t = document.getElementById('toast');
+    t.textContent = msg; t.classList.add('show');
+    clearTimeout(toast._t); toast._t = setTimeout(() => t.classList.remove('show'), 1800);
+  }
+  async function copy(text, label = 'Copied') {
+    try { await navigator.clipboard.writeText(text); toast(label); }
+    catch { prompt('Copy this:', text); }
+  }
+  async function share(text, url) {
+    if (navigator.share) { try { await navigator.share({ text, url }); return; } catch {} }
+    copy(url, 'Link copied');
+  }
+  const joinUrl = () => `${location.origin}/game/${code}`;
+  const byId = id => (game?.players || []).find(p => p.id === id);
+  const fmtTime = t => new Date(t).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+
+  async function run(fn) {
+    try { await fn(); await refresh(); }
+    catch (e) { toast(e.message); }
+  }
+
+  // ---------- views ----------
+  function render() {
+    revealedGuard();
+    if (!code) return renderHome();
+    if (!game) return renderMissing();
+    if (lastError) { /* keep showing the last good state, with a note */ }
+    const me = game.me;
+    const isHost = game.isHost;
+
+    if (game.status === 'lobby') return isHost ? renderHostLobby() : (me ? renderPlayerLobby() : renderJoin());
+    if (game.status === 'playing') return isHost && !me ? renderHostGame() : (me ? renderPlayerGame() : renderSpectator());
+    return renderFinished();
+  }
+
+  function revealedGuard() {
+    // Hide secrets again whenever the target or word changes.
+    const sig = game?.me ? `${game.me.target?.id}|${game.me.word}` : '';
+    if (sig !== revealedGuard._sig) { revealed = false; revealedGuard._sig = sig; }
+  }
+
+  function shell(inner, opts = {}) {
+    app.innerHTML = `
+      <div class="row spread">
+        <div>
+          <div class="muted small">Target Word${code ? ` · <b>${esc(code)}</b>` : ''}</div>
+          <h1>${opts.title || ''}</h1>
+        </div>
+        ${opts.right || ''}
+      </div>
+      ${lastError ? `<div class="banner err">Connection problem: ${esc(lastError)}. Retrying…</div>` : ''}
+      ${inner}
+      <div class="footer muted small">
+        ${code ? `<a href="/game" data-nav="/game">Home</a> · ` : ''}
+        <a href="#" data-action="rules">How to play</a>
+      </div>`;
+  }
+
+  function renderHome() {
+    shell(`
+      <p class="muted">A party game for your phones. Everyone gets a secret target and a secret word.
+      Get your target to say your word and they're out — you inherit their target.</p>
+
+      <div class="card">
+        <h2 style="margin-top:0">Join a game</h2>
+        <form id="joinForm">
+          <input class="code" name="code" maxlength="4" autocomplete="off" autocapitalize="characters" placeholder="CODE" required>
+          <button class="primary" type="submit">Join</button>
+        </form>
+      </div>
+
+      <div class="card">
+        <h2 style="margin-top:0">Host a game</h2>
+        <p class="muted small">You'll get a code and a link to share. You can play too, or just run it.</p>
+        <button id="create">Create a new game</button>
+      </div>
+    `, { title: 'Target Word' });
+
+    app.querySelector('#joinForm').onsubmit = e => {
+      e.preventDefault();
+      const c = e.target.code.value.trim().toUpperCase();
+      if (c.length === 4) go(`/game/${c}`);
+    };
+    app.querySelector('#create').onclick = () => run(async () => {
+      const g = await api('POST', '/api/game', {});
+      store.set(`tw:${g.code}:host`, g.hostKey);
+      history.pushState(null, '', `/game/${g.code}`);
+      await boot();
+    });
+  }
+
+  function renderMissing() {
+    shell(`
+      <div class="card">
+        <p>There's no game with the code <b>${esc(code)}</b>. It may have ended or expired.</p>
+        <button data-nav="/game">Back to home</button>
+      </div>`, { title: 'Not found' });
+  }
+
+  function renderJoin() {
+    shell(`
+      <div class="card">
+        <p class="muted">${game.players.length} ${game.players.length === 1 ? 'person has' : 'people have'} joined.</p>
+        <form id="nameForm">
+          <label class="small muted">Your name (as your friends know you)</label>
+          <input name="name" maxlength="24" autocomplete="given-name" placeholder="e.g. Sam" required autofocus>
+          <button class="primary" type="submit">Join game ${esc(code)}</button>
+        </form>
+      </div>
+      ${playersCard(false)}`, { title: 'Join the game' });
+
+    app.querySelector('#nameForm').onsubmit = e => {
+      e.preventDefault();
+      const name = e.target.name.value;
+      run(async () => {
+        const r = await api('POST', `/api/game/${code}/join`, { name });
+        token = r.token; store.set(`tw:${code}:token`, token);
+      });
+    };
+  }
+
+  function renderPlayerLobby() {
+    shell(`
+      <div class="card accent">
+        <p>You're in as <b>${esc(game.me.name)}</b>. Waiting for the host to start.</p>
+        <p class="muted small pulse">Keep this page open — your target and word will appear here.</p>
+      </div>
+      ${playersCard(false)}
+      <button class="ghost" data-action="share">Invite others</button>`, { title: 'Lobby' });
+  }
+
+  function renderHostLobby() {
+    const me = game.me;
+    const words = wordsDraft ?? (game.words.length ? game.words : game.defaultWords).join('\n');
+    const n = game.players.length;
+    shell(`
+      <div class="card accent">
+        <div class="muted small" style="text-align:center">Players join at <b>${esc(location.host)}/game</b> with the code</div>
+        <div class="codebox">${esc(code)}</div>
+        <button class="primary" data-action="share">Share join link</button>
+        <button class="ghost" data-action="copyhost">Copy my host link (to reopen this on another device)</button>
+      </div>
+
+      ${me ? `<div class="banner ok">You're also playing as <b>${esc(me.name)}</b>.</div>`
+            : `<div class="card">
+                 <p class="muted small">Want to play as well as host?</p>
+                 <form id="nameForm" class="row">
+                   <input name="name" maxlength="24" placeholder="Your name" required>
+                   <button class="inline primary" type="submit">Join</button>
+                 </form>
+               </div>`}
+
+      ${playersCard(true)}
+
+      <div class="card">
+        <h2 style="margin-top:0">Words</h2>
+        <p class="muted small">One per line. Each player gets one at random. Edit them, or keep the defaults.</p>
+        <textarea id="words">${esc(words)}</textarea>
+        <div class="row">
+          <button class="inline" data-action="savewords">Save words</button>
+          <button class="inline ghost" data-action="resetwords">Reset to defaults</button>
+        </div>
+      </div>
+
+      <button class="primary" data-action="start" ${n < 3 ? 'disabled' : ''}>
+        ${n < 3 ? `Start (need ${3 - n} more player${3 - n === 1 ? '' : 's'})` : `Start the game with ${n} players`}
+      </button>`, { title: 'Host lobby', right: `<span class="tag host">Host</span>` });
+
+    const ta = app.querySelector('#words');
+    ta.oninput = () => { wordsDraft = ta.value; };
+    const f = app.querySelector('#nameForm');
+    if (f) f.onsubmit = e => {
+      e.preventDefault();
+      run(async () => {
+        const r = await api('POST', `/api/game/${code}/join`, { name: e.target.name.value });
+        token = r.token; store.set(`tw:${code}:token`, token);
+      });
+    };
+  }
+
+  function playersCard(hostControls) {
+    const ps = game.players.slice().sort((a, b) => (b.alive - a.alive) || (b.kills - a.kills) || a.joinedAt - b.joinedAt);
+    const playing = game.status !== 'lobby';
+    return `
+      <div class="card">
+        <div class="row spread"><h2 style="margin:0">Players (${ps.length})</h2>
+          ${playing ? `<span class="muted small">${ps.filter(p => p.alive).length} still in</span>` : ''}</div>
+        ${ps.length ? `<ul class="list">${ps.map(p => `
+          <li>
+            <span class="${p.alive ? '' : 'dead'}">${esc(p.name)}${game.me?.id === p.id ? ' <span class="muted small">(you)</span>' : ''}</span>
+            <span class="row">
+              ${playing ? `<span class="tag ${p.alive ? 'alive' : 'out'}">${p.alive ? (p.kills ? `${p.kills} ✕` : 'in') : 'out'}</span>` : ''}
+              ${hostControls && !playing ? `<button class="inline ghost" data-action="kick" data-id="${p.id}">Remove</button>` : ''}
+            </span>
+          </li>`).join('')}</ul>` : `<p class="muted">Nobody yet. Share the code.</p>`}
+      </div>`;
+  }
+
+  function renderPlayerGame() {
+    const me = game.me;
+    let top = '';
+    if (!me.alive) {
+      top = `<div class="card">
+        <h2 style="margin-top:0">You're out</h2>
+        <p>${me.eliminatedBy ? `<b>${esc(me.eliminatedBy)}</b> got you.` : 'The host took you out.'} You can still follow along below.</p>
+      </div>`;
+    } else if (me.pendingIn) {
+      const killer = byId(me.pendingIn.killerId);
+      top = `<div class="card accent">
+        <h2 style="margin-top:0">Did you say it?</h2>
+        <p><b>${esc(killer?.name || 'Someone')}</b> says you said <b class="word" style="color:var(--accent)">“${esc(me.pendingIn.word)}”</b>.</p>
+        <div class="row">
+          <button class="danger" data-action="respond" data-accept="1">Yes, I'm out</button>
+          <button class="ok" data-action="respond" data-accept="0">No I didn't</button>
+        </div>
+      </div>`;
+    }
+
+    const secret = me.alive ? `
+      <div class="card">
+        <div class="secret ${revealed ? 'revealed' : ''}" id="secret">
+          <div class="label">Your target</div>
+          <div class="big">${esc(me.target?.name || '—')}</div>
+          <div class="label">Get them to say</div>
+          <div class="big word">“${esc(me.word || '')}”</div>
+          <div class="cover">Tap to reveal · tap again to hide</div>
+        </div>
+        ${me.pendingOut
+          ? `<div class="banner warn">Waiting for <b>${esc(me.target?.name)}</b> to confirm…
+               <button class="inline ghost" data-action="withdraw" style="margin-left:8px">Cancel</button></div>`
+          : `<button class="primary" data-action="claim">${esc(me.target?.name)} said it!</button>
+             <p class="muted small" style="margin-top:8px">They'll get a prompt on their phone to confirm. If they dispute it, ask the host to rule.</p>`}
+      </div>` : '';
+
+    shell(`${top}${secret}${playersCard(false)}${game.isHost ? `<h2>Host controls</h2>${hostPanel()}` : ''}${logCard()}`, {
+      title: me.alive ? `Hunt, ${esc(me.name)}` : 'Spectating',
+      right: `<span class="tag ${me.alive ? 'alive' : 'out'}">${me.alive ? `${me.kills} ✕` : 'out'}</span>${game.isHost ? ' <span class="tag host">Host</span>' : ''}`,
+    });
+
+    const s = app.querySelector('#secret');
+    if (s) s.onclick = () => { revealed = !revealed; s.classList.toggle('revealed', revealed); };
+  }
+
+  function renderHostGame() {
+    shell(`${hostPanel()}${playersCard(false)}${logCard()}`, {
+      title: 'Running the game', right: `<span class="tag host">Host</span>` });
+  }
+
+  function hostPanel() {
+    const claims = game.claims || [];
+    const secrets = game.secrets || [];
+    return `
+      ${claims.length ? `<div class="card accent">
+        <h2 style="margin-top:0">Pending claims</h2>
+        <ul class="list">${claims.map(c => `<li>
+          <span><b>${esc(byId(c.killerId)?.name)}</b> → ${esc(byId(c.victimId)?.name)} <span class="muted small">“${esc(c.word)}”</span></span>
+          <button class="inline danger" data-action="eliminate" data-id="${c.victimId}">Rule: out</button>
+        </li>`).join('')}</ul></div>` : ''}
+
+      <div class="card">
+        <details ${hostReveal ? 'open' : ''} id="hostDetails">
+          <summary>Everyone's targets and words (host only — don't flash this around)</summary>
+          <ul class="list">${game.players.filter(p => p.alive).map(p => {
+            const s = secrets.find(x => x.id === p.id) || {};
+            return `<li>
+              <span>${esc(p.name)} <span class="muted">→</span> ${esc(byId(s.targetId)?.name || '—')}
+                <span class="muted small">“${esc(s.word || '')}”</span></span>
+              <button class="inline ghost" data-action="eliminate" data-id="${p.id}">Out</button>
+            </li>`; }).join('')}</ul>
+        </details>
+        <details>
+          <summary>Rejoin links (if someone loses their page)</summary>
+          <ul class="list">${game.players.map(p => {
+            const s = secrets.find(x => x.id === p.id) || {};
+            return `<li><span>${esc(p.name)}</span>
+              <button class="inline ghost" data-action="copyrejoin" data-token="${esc(s.rejoinToken || '')}">Copy link</button></li>`; }).join('')}</ul>
+        </details>
+      </div>
+      <button class="ghost" data-action="end">End the game now</button>`;
+  }
+
+  function renderSpectator() {
+    shell(`<div class="card"><p>This game has already started, so you can't join this round. You can watch.</p></div>
+      ${playersCard(false)}${logCard()}`, { title: 'Game in progress' });
+  }
+
+  function renderFinished() {
+    const w = byId(game.winnerId);
+    const me = game.me;
+    shell(`
+      <div class="card accent" style="text-align:center">
+        <div class="muted small">Winner</div>
+        <div class="codebox" style="letter-spacing:0;padding-left:0">${w ? esc(w.name) : '—'}</div>
+        ${me && w && me.id === w.id ? `<p>That's you. 🏆</p>` : ''}
+      </div>
+      ${playersCard(false)}${logCard()}
+      ${game.isHost ? `
+        <button class="primary" data-action="start">Play again (same players, new targets)</button>
+        <button class="ghost" data-action="lobby">Back to lobby (let more people join)</button>` : ''}
+    `, { title: 'Game over', right: game.isHost ? `<span class="tag host">Host</span>` : '' });
+  }
+
+  function logCard() {
+    const log = game.log || [];
+    if (!log.length) return '';
+    return `<div class="card"><h2 style="margin-top:0">What's happened</h2><div class="log">${log.map(e => {
+      const t = `<span class="muted">${fmtTime(e.at)}</span> · `;
+      if (e.type === 'start') return `<div>${t}Round ${e.round} started</div>`;
+      if (e.type === 'elim') return `<div>${t}<b>${esc(e.victim)}</b> is out${e.killer ? ` — got by <b>${esc(e.killer)}</b>` : ' (host)'}${e.word ? ` with “${esc(e.word)}”` : ''}</div>`;
+      if (e.type === 'dispute') return `<div>${t}${esc(e.victim)} disputed ${esc(e.killer)}'s claim</div>`;
+      return '';
+    }).join('')}</div></div>`;
+  }
+
+  function rules() {
+    alert(
+`HOW TO PLAY
+
+1. Everyone joins on their phone with the game code.
+2. When the host starts, you get a secret TARGET (another player) and a secret WORD.
+3. Get your target to say your word in normal conversation. No telling them the word, no spelling it, no "say banana".
+4. When they say it, tap "said it!" — they confirm on their phone and they're out.
+5. You inherit their target and their word. Keep hunting.
+6. Last one standing wins.
+
+Someone is hunting you too. Be careful what you say.`);
+  }
+
+  // ---------- events ----------
+  app.addEventListener('click', e => {
+    const nav = e.target.closest('[data-nav]');
+    if (nav) { e.preventDefault(); go(nav.dataset.nav); return; }
+    const el = e.target.closest('[data-action]');
+    if (!el) return;
+    e.preventDefault();
+    const a = el.dataset.action;
+    if (a === 'rules') return rules();
+    if (a === 'share') return share(`Join my Target Word game — code ${code}`, joinUrl());
+    if (a === 'copyhost') return copy(`${joinUrl()}?host=${hostKey}`, 'Host link copied');
+    if (a === 'copyrejoin') return copy(`${joinUrl()}?t=${el.dataset.token}`, 'Rejoin link copied');
+    if (a === 'savewords') return run(async () => { await act('words', { words: (wordsDraft ?? '').split('\n') }); wordsDraft = null; toast('Words saved'); });
+    if (a === 'resetwords') { wordsDraft = null; return run(() => act('words', { words: [] })); }
+    if (a === 'kick') return run(() => act('kick', { playerId: el.dataset.id }));
+    if (a === 'start') return run(async () => {
+      const body = {};
+      if (wordsDraft != null) { body.words = wordsDraft.split('\n'); wordsDraft = null; }
+      await act('start', body);
+    });
+    if (a === 'claim') {
+      if (!confirm(`${game.me.target?.name} said “${game.me.word}”? They'll be asked to confirm.`)) return;
+      return run(() => act('claim'));
+    }
+    if (a === 'withdraw') return run(() => act('withdraw'));
+    if (a === 'respond') return run(() => act('respond', { accept: el.dataset.accept === '1' }));
+    if (a === 'eliminate') {
+      const p = byId(el.dataset.id);
+      if (!confirm(`Take ${p?.name} out of the game?`)) return;
+      return run(() => act('eliminate', { playerId: el.dataset.id }));
+    }
+    if (a === 'end') { if (confirm('End the game for everyone?')) return run(() => act('end')); return; }
+    if (a === 'lobby') return run(() => act('lobby'));
+  });
+
+  // ---------- boot ----------
+  async function boot() {
+    stopPolling();
+    parseLocation();
+    game = null; lastError = null; wordsDraft = null;
+    if (!code) return render();
+    app.innerHTML = '<p class="muted pulse" style="padding:40px 0;text-align:center">Loading…</p>';
+    await refresh();
+    startPolling();
+  }
+  boot();
+})();
+</script>
+</body>
+</html>

@@ -1,6 +1,6 @@
 'use strict';
 
-// Minimal zero-dependency static server for the Acadia trip plan.
+// Minimal zero-dependency server: the Acadia trip plan at /, Target Word at /game.
 // Railway (and most PaaS) inject PORT; default to 3000 for local runs.
 
 const http = require('http');
@@ -9,6 +9,7 @@ const path = require('path');
 const zlib = require('zlib');
 
 const PORT = process.env.PORT || 3000;
+const game = require('./game/game.js');
 const FILE = path.join(__dirname, 'index.html');
 
 // Read once at boot — the page is static, and this keeps responses fast.
@@ -16,13 +17,16 @@ const html = fs.readFileSync(FILE);
 const gzipped = zlib.gzipSync(html, { level: zlib.constants.Z_BEST_COMPRESSION });
 const etag = '"' + require('crypto').createHash('sha1').update(html).digest('hex').slice(0, 16) + '"';
 
-const server = http.createServer((req, res) => {
+const server = http.createServer(async (req, res) => {
   const url = (req.url || '/').split('?')[0];
 
   if (url === '/healthz') {
     res.writeHead(200, { 'Content-Type': 'text/plain' });
     return res.end('ok');
   }
+
+  // The party game lives at /game (page) and /api/game (JSON API).
+  if (await game.handle(req, res)) return;
 
   if (req.method !== 'GET' && req.method !== 'HEAD') {
     res.writeHead(405, { Allow: 'GET, HEAD' });
