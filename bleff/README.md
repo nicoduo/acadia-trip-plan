@@ -39,6 +39,10 @@ Variables de entorno: `PORT` (default 3000) y `DATA_DIR` (default `./data`).
 
 ## Desplegar
 
-Pensado para Railway (`railway.json`: Nixpacks, `node server.js`, health check en `/healthz`).
-Como servicio nuevo con **root directory `bleff`**, o desde esta carpeta con `railway up`.
-Para que las salas sobrevivan también a un redeploy, montar un volumen y apuntar `DATA_DIR` a él.
+**En vivo: https://bleff-production.up.railway.app**
+
+Corre como el servicio `bleff` del proyecto `acadia-trip-plan` en Railway, con root directory
+`/bleff`, health check en `/healthz`, un volumen `bleff-data` montado en `/data` y
+`DATA_DIR=/data`, así las salas sobreviven reinicios y redeploys. El servicio está conectado a
+GitHub y se redespliega solo con cada push a la rama `claude/tender-lamport-osd3m1`; si el
+juego pasa a `main`, hay que cambiar la rama del servicio en el panel de Railway.
