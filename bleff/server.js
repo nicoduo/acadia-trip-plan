@@ -193,7 +193,7 @@ function maybeAutoAdvance(room) {
     if (pending.length === 0 && r.participants.length > 0) buildOptions(room);
   } else if (room.phase === 'voting') {
     const pending = r.participants.filter((pid) => !r.votes[pid]);
-    if (pending.length === 0 && r.participants.length > 0) scoreRound(room);
+    if (pending.length === 0 && r.participants.length > 0) room.phase = 'voted';
   }
 }
 
@@ -343,6 +343,11 @@ function applyAction(room, player, body) {
     }
     case 'closeVoting': {
       needHostOrAdmin(); needPhase('voting');
+      room.phase = 'voted';
+      break;
+    }
+    case 'reveal': {
+      needHostOrAdmin(); needPhase('voted');
       scoreRound(room);
       break;
     }
@@ -352,7 +357,7 @@ function applyAction(room, player, body) {
       break;
     }
     case 'skipRound': {
-      needAdmin(); needPhase('choosing', 'writing', 'reading', 'voting');
+      needAdmin(); needPhase('choosing', 'writing', 'reading', 'voting', 'voted');
       nextRound(room);
       break;
     }
@@ -416,7 +421,7 @@ function viewFor(room, me) {
         return v;
       });
     }
-    if (room.phase === 'voting') {
+    if (room.phase === 'voting' || room.phase === 'voted') {
       rv.myVote = r.votes[me.id] || null;
       rv.pending = r.participants.filter((pid) => !r.votes[pid]).map((pid) => nameOf(room, pid));
     }

@@ -12,7 +12,8 @@ Juego de definiciones inventadas para jugar en familia, cada uno desde su celula
 4. El host lee todas las definiciones mezcladas con la verdadera, en el orden que le muestra
    su pantalla, y abre la votación.
 5. Cada uno vota la que cree real. No se puede votar la propia.
-6. Puntos: 1 por cada voto que recibe tu definición y 1 si acertás la verdadera.
+6. Cuando todos votaron, nadie ve nada hasta que el host toca «Mostrar los resultados».
+7. Puntos: 1 por cada voto que recibe tu definición y 1 si acertás la verdadera.
    El host no suma en su ronda.
 
 Cada jugador es host una vez por vuelta; el administrador de la sala elige 1, 2 o 3 vueltas.

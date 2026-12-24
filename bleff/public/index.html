@@ -326,6 +326,7 @@
     openVoting() { act('openVoting'); },
     vote(el) { act('vote', { optionId: el.dataset.id }); },
     closeVoting() { if (confirm('¿Cerrar la votación aunque falte gente?')) act('closeVoting'); },
+    reveal() { act('reveal'); },
     next() { act('next'); },
     skipRound() { if (confirm('¿Saltar esta ronda sin puntuar?')) act('skipRound'); },
   };
@@ -427,7 +428,7 @@
     const main = $app.querySelector('#room');
     if (key !== S.screenKey) {
       S.screenKey = key;
-      const inRound = ['choosing', 'writing', 'reading', 'voting'].includes(st.phase);
+      const inRound = ['choosing', 'writing', 'reading', 'voting', 'voted'].includes(st.phase);
       main.innerHTML = screens[st.phase](st) +
         (inRound && st.me.isAdmin ? `<div class="center"><button class="btn-ghost btn-sm" data-act="skipRound">Saltar esta ronda</button></div>` : '');
       afterRender(st);
@@ -442,7 +443,7 @@
     if (st.phase === 'choosing') parts.push(S.customMode ? 'custom' : 'list', (r.candidates || []).map((c) => c.w).join('|'));
     if (st.phase === 'writing') parts.push(r.mySubmission ? 'sent' : 'edit', st.me.participant, st.me.isHost);
     if (st.phase === 'lobby') parts.push(st.me.isAdmin, st.players.length < 3);
-    if (st.phase === 'voting' || st.phase === 'reading') parts.push(st.me.isHost, st.me.participant);
+    if (st.phase === 'voting' || st.phase === 'reading' || st.phase === 'voted') parts.push(st.me.isHost, st.me.participant);
     parts.push(st.me.isAdmin);
     if (st.phase === 'results' || st.phase === 'finished') parts.push(st.me.isHost || st.me.isAdmin);
     return parts.join('/');
@@ -635,6 +636,24 @@
               </button>`).join('')}
           </div>
           <p class="pending" id="pending">${pendingText(r, 'votar')}</p>
+        </div>`;
+    },
+
+    voted(st) {
+      const r = st.round;
+      if (st.me.isHost) {
+        return wordCard(st) + `
+          <div class="card">
+            <h3>${r.pending && r.pending.length ? 'Votación cerrada' : 'Ya votaron todos'}</h3>
+            <p class="muted small">Nadie ve nada todavía. Cuando quieras, mostrá quién escribió qué y cómo votaron.</p>
+            <button class="btn-primary" data-act="reveal">Mostrar los resultados</button>
+          </div>`;
+      }
+      return wordCard(st) + `
+        <div class="card dark center">
+          <h2>Votación cerrada</h2>
+          <p class="pulse" style="margin:0">${esc(r.hostName)} va a mostrar los resultados.</p>
+          ${st.me.isAdmin ? `<button class="btn-ghost btn-sm" style="margin-top:12px" data-act="reveal">Mostrarlos yo (si el host no puede)</button>` : ''}
         </div>`;
     },
 
