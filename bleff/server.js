@@ -16,6 +16,7 @@ const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
 const WORDS = require('./words.js');
+const dictionary = require('./dictionary.js');
 
 const PORT = process.env.PORT || 3000;
 const DATA_DIR = process.env.DATA_DIR || path.join(__dirname, 'data');
@@ -294,7 +295,7 @@ function applyAction(room, player, body) {
       needHostOrAdmin(); needPhase('choosing');
       if (body.custom) {
         r.word = cleanText(body.custom.word, 40).toLowerCase();
-        r.type = cleanText(body.custom.type || '—', 12);
+        r.type = cleanText(body.custom.type || '—', 24);
         r.definition = cleanText(body.custom.definition);
       } else {
         const c = r.candidates[Number(body.index)];
@@ -587,6 +588,15 @@ async function handle(req, res) {
     return res.end(req.method === 'HEAD' ? undefined : INDEX);
   }
 
+  // GET /api/define?w=palabra  -> definición del diccionario local
+  if (parts.length === 2 && parts[1] === 'define' && req.method === 'GET') {
+    const q = String(u.searchParams.get('w') || '').slice(0, 60);
+    if (!q.trim()) throw new GameError('Falta la palabra.');
+    const hit = dictionary.lookup(q);
+    if (!hit) return json(res, 404, { error: 'No encontré esa palabra en el diccionario.', query: q });
+    return json(res, 200, { query: q, ...hit });
+  }
+
   // POST /api/rooms  {name}
   if (parts.length === 2 && parts[1] === 'rooms' && req.method === 'POST') {
     const body = await readBody(req);
@@ -667,6 +677,7 @@ const server = http.createServer((req, res) => {
 
 load();
 prune();
+dictionary.load();
 server.listen(PORT, () => console.log(`Bleff escuchando en :${PORT}`));
 
 function shutdown() {

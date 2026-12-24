@@ -309,6 +309,31 @@
     reroll() { act('reroll'); },
     choose(el) { act('choose', { index: Number(el.dataset.index) }); },
     customMode() { S.customMode = !S.customMode; render(); },
+    async lookup(el) {
+      const w = valueOf('#cword');
+      const box = $app.querySelector('#lookup');
+      if (!w) return toast('Escribí una palabra.');
+      busy(el, true);
+      box.innerHTML = `<p class="muted small" style="margin-top:10px"><span class="spin" style="border-color:rgba(0,0,0,.15);border-top-color:#333"></span>Buscando…</p>`;
+      try {
+        const d = await api('GET', `/api/define?w=${encodeURIComponent(w)}`);
+        const head = d.exact ? '' : `<p class="muted small" style="margin:10px 0 0">No está tal cual; encontré <b>${esc(d.word)}</b>.</p>`;
+        box.innerHTML = head + d.entries.map((e) => `
+          <div class="small muted" style="margin-top:10px"><i>${esc(e.type)}</i></div>
+          ${e.defs.map((t) => `<button class="opt" data-act="pickDef" data-type="${esc(e.short)}" data-word="${esc(d.word)}"><span class="txt">${esc(t)}</span></button>`).join('')}`).join('');
+        const first = box.querySelector('[data-act=pickDef]');
+        if (first && d.entries.length === 1 && d.entries[0].defs.length === 1) first.click();
+      } catch (e) {
+        box.innerHTML = `<p class="small" style="margin-top:10px;color:var(--bad)">${esc(e.message)} Podés escribir la definición vos abajo.</p>`;
+      } finally { busy(el, false); }
+    },
+    pickDef(el) {
+      $app.querySelectorAll('#lookup .opt').forEach((b) => b.classList.toggle('selected', b === el));
+      const t = $app.querySelector('#ctype'), d = $app.querySelector('#cdef'), w = $app.querySelector('#cword');
+      if (t) t.value = el.dataset.type;
+      if (d) d.value = el.querySelector('.txt').textContent;
+      if (w && el.dataset.word) w.value = el.dataset.word;
+    },
     chooseCustom(el) {
       const word = valueOf('#cword'), type = valueOf('#ctype'), definition = valueOf('#cdef');
       if (!word || !definition) return toast('Completá la palabra y su definición.');
@@ -525,17 +550,24 @@
       }
       if (S.customMode) {
         return `
-          <div class="card">
+          <div class="card" data-enter="lookup">
             <h2>Tu propia palabra</h2>
-            <p class="muted small">Tiene que existir de verdad y tener una definición de diccionario.</p>
+            <p class="muted small">Escribila y buscamos su definición en el diccionario. Si no está, podés escribirla a mano.</p>
             <label for="cword">Palabra</label>
-            <input id="cword" maxlength="40" autocomplete="off">
+            <div class="row">
+              <input id="cword" maxlength="40" autocomplete="off" autocapitalize="off" placeholder="ej. zahorí">
+              <button class="btn-secondary btn-sm" style="padding:12px 16px" data-act="lookup">Buscar</button>
+            </div>
+            <div id="lookup"></div>
+          </div>
+          <div class="card">
             <label for="ctype">Tipo (opcional)</label>
-            <input id="ctype" maxlength="12" autocomplete="off" placeholder="adj., m., f., verbo…">
+            <input id="ctype" maxlength="24" autocomplete="off" placeholder="adj., m., f., verbo…">
             <label for="cdef">Definición verdadera</label>
-            <textarea id="cdef" maxlength="240"></textarea>
+            <textarea id="cdef" maxlength="240" placeholder="Elegí una del diccionario arriba, o escribila acá"></textarea>
             <button class="btn-primary" data-act="chooseCustom">Usar esta palabra</button>
             <button class="btn-ghost" data-act="customMode">Volver a las sugeridas</button>
+            <p class="muted small center" style="margin:8px 0 0">Definiciones del Wikcionario en español (CC BY-SA 4.0).</p>
           </div>`;
       }
       return `

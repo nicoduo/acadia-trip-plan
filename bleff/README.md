@@ -5,9 +5,9 @@ Juego de definiciones inventadas para jugar en familia, cada uno desde su celula
 ## Cómo se juega
 
 1. Alguien crea una sala y comparte el link (o el código de 4 letras).
-2. En cada ronda un jugador es el **host**: elige una palabra rara pero real
-   (el juego le ofrece tres con su definición de diccionario, o puede escribir la suya)
-   y la lee en voz alta.
+2. En cada ronda un jugador es el **host**: elige una palabra rara pero real y la lee en voz
+   alta. El juego le ofrece tres con su definición, o puede escribir la suya: el servidor la
+   busca en un diccionario local de 77.877 palabras y le propone las definiciones.
 3. Los demás escriben en su celular una definición inventada que suene de diccionario.
 4. El host lee todas las definiciones mezcladas con la verdadera, en el orden que le muestra
    su pantalla, y abre la votación.
@@ -34,7 +34,27 @@ npm start          # http://localhost:3000
 ```
 
 Sin dependencias. `server.js` sirve la página, expone una API JSON y empuja el estado a cada
-celular con Server-Sent Events. `words.js` tiene 148 palabras con su definición.
+celular con Server-Sent Events. `words.js` tiene las 148 palabras curadas que se sugieren al
+host. `dictionary.json.gz` (3,9 MB) es el diccionario para las palabras propias; `dictionary.js`
+lo carga al arrancar (unos 90 MB de memoria) y busca con tolerancia a mayúsculas, tildes,
+plurales y femeninos.
+
+## El diccionario
+
+Las definiciones salen del **Wikcionario en español** (licencia CC BY-SA 4.0), ya procesadas
+por reader.dict y publicadas en formato StarDict en la rama `crosspoint` de
+[jcordon5/diccionario-es-pocketbook](https://github.com/jcordon5/diccionario-es-pocketbook).
+`tools/build-dictionary.js` convierte ese StarDict en `dictionary.json.gz`: descarta las formas
+flexionadas, nombres propios, siglas y afijos, y guarda hasta 6 acepciones por categoría.
+Para regenerarlo con una versión más nueva:
+
+```bash
+git clone --depth 1 -b crosspoint https://github.com/jcordon5/diccionario-es-pocketbook /tmp/dic
+gunzip /tmp/dic/Diccionario-espanol.dict.gz /tmp/dic/Diccionario-espanol.idx.gz
+node tools/build-dictionary.js /tmp/dic/Diccionario-espanol dictionary.json.gz
+```
+
+El DRAE no se usa: no es de uso libre.
 
 Variables de entorno: `PORT` (default 3000) y `DATA_DIR` (default `./data`).
 
