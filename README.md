@@ -1,3 +1,17 @@
+# Games home + Acadia trip plan
+
+One zero-dependency Node server, three things:
+
+| Path | What |
+|---|---|
+| `/` | **Juegos** — a phone-friendly home linking every game (`home/index.html`) |
+| `/game` | **La Palabra Asesina** (see below) |
+| `/acadia` | The original Acadia trip plan, 8–11 October 2026 (`index.html`) |
+
+Bleff, the other game linked from the home, lives on its own Railway service built from the
+`bleff/` directory of branch `claude/tender-lamport-osd3m1`. To add a game to the home, add a card
+in `home/index.html`.
+
 # Acadia trip plan — 8–11 October 2026
 
 A single-page, self-contained trip plan for Acadia National Park with a three-year-old,

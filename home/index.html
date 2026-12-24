@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#14161c">
+<title>Juegos</title>
+<style>
+  :root { --bg:#14161c; --card:#1e2129; --line:#343946; --text:#f1f2f5; --muted:#9aa1b1; --accent:#ffb347; }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin:0; background:var(--bg); color:var(--text);
+    font: 17px/1.45 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; }
+  body { min-height:100dvh; padding: env(safe-area-inset-top) 0 env(safe-area-inset-bottom); }
+  main { max-width:520px; margin:0 auto; padding:28px 18px 48px; }
+  h1 { font-size:30px; margin:6px 0 4px; letter-spacing:-.01em; }
+  .sub { color:var(--muted); margin:0 0 22px; }
+  a.card { display:block; text-decoration:none; color:inherit; background:var(--card); border:1px solid var(--line);
+    border-radius:16px; padding:18px; margin:12px 0; transition: transform .08s ease, border-color .08s ease; }
+  a.card:active { transform: scale(.985); border-color:#5a4a22; }
+  .row { display:flex; align-items:center; gap:14px; }
+  .emoji { font-size:34px; line-height:1; width:48px; text-align:center; flex:none; }
+  .title { font-size:20px; font-weight:700; }
+  .desc { color:var(--muted); font-size:15px; margin-top:2px; }
+  .meta { color:var(--muted); font-size:13px; margin-top:10px; }
+  .go { margin-left:auto; color:var(--accent); font-weight:700; flex:none; }
+  h2 { font-size:14px; text-transform:uppercase; letter-spacing:.12em; color:var(--muted); margin:30px 0 6px; }
+  a.small { display:block; color:var(--muted); font-size:15px; padding:12px 0; border-top:1px solid var(--line); text-decoration:none; }
+  a.small b { color:var(--text); }
+  .footer { margin-top:36px; text-align:center; color:var(--muted); font-size:13px; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Juegos</h1>
+  <p class="sub">Para jugar en una cena, una sobremesa o un viaje, cada uno desde su celular.</p>
+
+  <a class="card" href="/game">
+    <div class="row">
+      <div class="emoji">🗡️</div>
+      <div>
+        <div class="title">La Palabra Asesina</div>
+        <div class="desc">Te toca un objetivo y una palabra secreta. Hacé que la diga sin que se dé cuenta.</div>
+      </div>
+      <div class="go">›</div>
+    </div>
+    <div class="meta">3 o más jugadores · dura toda la cena</div>
+  </a>
+
+  <a class="card" href="https://bleff-production.up.railway.app">
+    <div class="row">
+      <div class="emoji">📖</div>
+      <div>
+        <div class="title">Bleff</div>
+        <div class="desc">Una palabra rara, una definición real y varias inventadas. Adiviná cuál es la verdadera.</div>
+      </div>
+      <div class="go">›</div>
+    </div>
+    <div class="meta">3 o más jugadores · rondas de unos 5 minutos</div>
+  </a>
+
+  <h2>Otras cosas</h2>
+  <a class="small" href="/acadia"><b>Plan de viaje a Acadia</b> · octubre 2026</a>
+
+  <div class="footer">Sin cuentas, sin descargas. Compartí el link y listo.</div>
+</main>
+</body>
+</html>

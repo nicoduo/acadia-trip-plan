@@ -1,6 +1,7 @@
 'use strict';
 
-// Minimal zero-dependency server: the Acadia trip plan at /, Target Word at /game.
+// Minimal zero-dependency server: games home at /, La Palabra Asesina at /game,
+// the Acadia trip plan at /acadia.
 // Railway (and most PaaS) inject PORT; default to 3000 for local runs.
 
 const http = require('http');
@@ -10,12 +11,17 @@ const zlib = require('zlib');
 
 const PORT = process.env.PORT || 3000;
 const game = require('./game/game.js');
-const FILE = path.join(__dirname, 'index.html');
-
-// Read once at boot — the page is static, and this keeps responses fast.
-const html = fs.readFileSync(FILE);
-const gzipped = zlib.gzipSync(html, { level: zlib.constants.Z_BEST_COMPRESSION });
-const etag = '"' + require('crypto').createHash('sha1').update(html).digest('hex').slice(0, 16) + '"';
+// Static pages, read once at boot and pre-gzipped.
+function page(file) {
+  const html = fs.readFileSync(path.join(__dirname, file));
+  return {
+    html,
+    gzipped: zlib.gzipSync(html, { level: zlib.constants.Z_BEST_COMPRESSION }),
+    etag: '"' + require('crypto').createHash('sha1').update(html).digest('hex').slice(0, 16) + '"',
+  };
+}
+const HOME = page('home/index.html');
+const ACADIA = page('index.html');
 
 const server = http.createServer(async (req, res) => {
   const url = (req.url || '/').split('?')[0];
@@ -33,20 +39,28 @@ const server = http.createServer(async (req, res) => {
     return res.end();
   }
 
-  // Single-page site: everything resolves to the plan.
-  if (req.headers['if-none-match'] === etag) {
+  // / is the games home; /acadia is the trip plan (its old home, before the games moved in).
+  let p;
+  if (url === '/' || url === '/index.html') p = HOME;
+  else if (url === '/acadia' || url === '/acadia/') p = ACADIA;
+  else {
+    res.writeHead(302, { Location: '/' });
+    return res.end();
+  }
+
+  if (req.headers['if-none-match'] === p.etag) {
     res.writeHead(304);
     return res.end();
   }
 
   const acceptsGzip = /\bgzip\b/.test(req.headers['accept-encoding'] || '');
-  const body = acceptsGzip ? gzipped : html;
+  const body = acceptsGzip ? p.gzipped : p.html;
 
   const headers = {
     'Content-Type': 'text/html; charset=utf-8',
     'Content-Length': body.length,
     'Cache-Control': 'public, max-age=300',
-    ETag: etag,
+    ETag: p.etag,
     'X-Content-Type-Options': 'nosniff',
     'Referrer-Policy': 'no-referrer',
   };
@@ -58,7 +72,7 @@ const server = http.createServer(async (req, res) => {
 });
 
 server.listen(PORT, () => {
-  console.log(`Acadia trip plan listening on :${PORT}`);
+  console.log(`Juegos + Acadia trip plan listening on :${PORT}`);
 });
 
 // Railway sends SIGTERM on redeploy; exit cleanly so there's no dropped request.
