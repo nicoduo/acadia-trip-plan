@@ -907,13 +907,9 @@
     results(st) {
       const r = st.round;
       const last = st.roundNumber >= st.totalRounds;
-      return wordCard(st, `
-          <div class="card soft" style="margin:14px 0 0">
-            <div class="small muted">Definición verdadera</div>
-            <p class="def" style="margin:6px 0 0">${esc(r.definition)}</p>
-          </div>`) + `
+      return `
         <div class="card">
-          <h3>Así votaron</h3>
+          <h3>Así votaron <span class="muted" style="font-weight:400"><i>${esc(r.word)}</i></span></h3>
           ${r.options.map((o, i) => {
             const names = pills(o.voters);
             const who = o.isReal
