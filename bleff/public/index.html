@@ -480,18 +480,18 @@
     return parts.join('/');
   }
 
+  // La tira de jugadores con puntajes solo se muestra entre rondas (sala de espera, resultados y final).
+  // Durante la ronda se oculta para no distraer: quién falta se dice en el texto de cada pantalla.
   function renderPlayers(st) {
     const el = $app.querySelector('#players');
-    el.innerHTML = st.players.map((p) => {
-      const done = (st.phase === 'writing' && p.submitted) || (st.phase === 'voting' && p.voted);
-      return `<span class="chip${p.isHost ? ' host' : ''}${done ? ' done' : ''}">
+    const between = ['lobby', 'results', 'finished'].includes(st.phase);
+    el.style.display = between ? '' : 'none';
+    if (!between) { el.innerHTML = ''; return; }
+    el.innerHTML = st.players.map((p) => `<span class="chip">
         <span class="dot${p.online ? ' on' : ''}"></span>
         ${esc(p.name)}${p.isAdmin ? ' <span title="Administra la sala">★</span>' : ''}
-        ${p.isHost ? '<span class="tag">host</span>' : ''}
-        ${done ? '<span title="Listo">✓</span>' : ''}
         <span class="score">${p.score}</span>
-      </span>`;
-    }).join('');
+      </span>`).join('');
   }
 
   function wordCard(st, extra = '') {
@@ -721,7 +721,7 @@
           }).join('')}
         </div>
         <div class="card">
-          <h3>Puntos</h3>
+          <h3>Tabla de posiciones</h3>
           <ul class="list">${scoreList(st, r.delta)}</ul>
           ${st.me.isHost || st.me.isAdmin ? `<button class="btn-primary" data-act="next">${last ? 'Ver el resultado final' : 'Siguiente ronda'}</button>` : `<p class="muted small center" style="margin-top:10px">${esc(r.hostName)} pasa a la siguiente ronda.</p>`}
         </div>`;
