@@ -170,6 +170,14 @@
   .guide.turn { background: var(--accent); color: var(--accent-ink); border-color: transparent; font-weight: 700; }
   .guide.turn .tag { background: rgba(0,0,0,.18); }
   .guide .body { flex: 1; }
+  .guide .tagcol { display: flex; flex-direction: column; align-items: center; gap: 7px; flex: none; }
+  .dots { display: inline-flex; gap: 4px; height: 6px; }
+  .dots i { width: 6px; height: 6px; border-radius: 50%; background: currentColor; opacity: .35; animation: dots 1.2s infinite ease-in-out; }
+  .dots i:nth-child(2) { animation-delay: .2s; } .dots i:nth-child(3) { animation-delay: .4s; }
+  @keyframes dots { 0%, 80%, 100% { opacity: .25; transform: translateY(0); } 40% { opacity: 1; transform: translateY(-3px); } }
+  .sheet-bg { position: fixed; inset: 0; background: rgba(10,8,24,.55); z-index: 45; display: flex; align-items: flex-end; justify-content: center; }
+  .sheet { background: var(--card); color: var(--ink); width: 100%; max-width: 520px; border-radius: 22px 22px 0 0; padding: 16px 16px calc(16px + env(safe-area-inset-bottom)); }
+  .sheet h3 { margin: 0 0 4px; }
   /* Botón flotante: fuera del flujo, no mueve nada al aparecer. */
   .hurry { position: fixed; right: 16px; bottom: calc(16px + env(safe-area-inset-bottom)); z-index: 30; width: auto; margin: 0;
     padding: 12px 18px; font-size: 1rem; border-radius: 999px; background: #fff; color: var(--ink); border: 2px solid var(--bad);
@@ -365,6 +373,7 @@
     },
     showJoin() { S.homeMode = 'join'; render(); },
     toggleEmoji() { S.emojiOpen = !S.emojiOpen; S.menuOpen = false; render(); },
+    noop() {},
     menu() { S.menuOpen = !S.menuOpen; renderMenu(); },
     async hurry(el) {
       el.disabled = true; el.textContent = '🍅 ¡Lanzado!';
@@ -376,7 +385,7 @@
     setEmoji(el) {
       const e = el.dataset.emoji;
       S.emoji = e; localStorage.setItem(LS_EMOJI, e); S.emojiOpen = false;
-      if (S.state && S.view === 'room') { S.screenKey = null; act('emoji', { emoji: e }); } else render();
+      if (S.state && S.view === 'room') { S.state.me.emoji = e; render(); act('emoji', { emoji: e }); } else render();
     },
     showCreate() { S.homeMode = 'create'; render(); },
     async share() {
@@ -478,6 +487,18 @@
     el.className = 'stock' + (n ? '' : ' empty');
     el.textContent = `🍅 ×${n}`;
   }
+  function renderSheet(st) {
+    const el = $app.querySelector('#sheet'); if (!el) return;
+    el.innerHTML = S.emojiOpen ? `
+      <div class="sheet-bg" data-act="toggleEmoji">
+        <div class="sheet" data-act="noop">
+          <h3>Tu emoji</h3>
+          <p class="muted small" style="margin:0">Así te ven los demás.</p>
+          ${emojiGrid(st.me.emoji)}
+          <button class="btn-ghost" data-act="toggleEmoji">Listo</button>
+        </div>
+      </div>` : '';
+  }
   function renderMenu() { const m = $app.querySelector('#menu'); if (m) m.classList.toggle('open', !!S.menuOpen); }
   function renderConn() {
     const d = $app.querySelector('#conn'); if (d) d.className = 'dot' + (S.connected ? ' on' : '');
@@ -551,11 +572,13 @@
         </header>
         <div id="offline" class="banner" style="display:${S.connected ? 'none' : ''}"><span class="spin"></span>Reconectando…</div>
         <div id="guide" class="guide"></div>
+        <div id="sheet"></div>
         <div id="room"></div>`;
     }
     renderConn();
     renderStock(st);
     renderMenu();
+    renderSheet(st);
     renderGuide(st);
     document.body.dataset.phase = st.phase;
     document.body.dataset.host = st.me.isHost ? '1' : '0';
@@ -583,7 +606,7 @@
     const parts = [st.phase, st.roundNumber];
     if (st.phase === 'choosing') parts.push(S.customMode ? 'custom' : 'list', (r.candidates || []).map((c) => c.w).join('|'));
     if (st.phase === 'writing') parts.push(r.mySubmission ? 'sent' : 'edit', st.me.participant, st.me.isHost);
-    if (st.phase === 'lobby') parts.push(st.me.isAdmin, st.players.length < 3, S.emojiOpen, st.me.emoji);
+    if (st.phase === 'lobby') parts.push(st.me.isAdmin, st.players.length < 3);
     if (st.phase === 'voting' || st.phase === 'reading' || st.phase === 'voted') parts.push(st.me.isHost, st.me.participant);
     parts.push(st.me.isAdmin);
     if (st.phase === 'results' || st.phase === 'finished') parts.push(st.me.isHost || st.me.isAdmin);
@@ -647,7 +670,8 @@
     const tag = turn ? 'Te toca' : /^Escuchá/.test(text) ? 'Escuchá' : st.phase === 'finished' ? 'Fin' : 'Esperá';
     el.className = 'guide' + (turn ? ' turn' : '');
     const body = text.replace(/^(Te toca|Esperá|Escuchá): |^Fin del juego\. /, '');
-    el.innerHTML = `<span class="tag">${tag}</span><span class="body">${body.charAt(0).toUpperCase() + body.slice(1)}</span>`;
+    const waiting = !turn && st.phase !== 'finished';
+    el.innerHTML = `<span class="tagcol"><span class="tag">${tag}</span>${waiting ? '<span class="dots"><i></i><i></i><i></i></span>' : ''}</span><span class="body">${body.charAt(0).toUpperCase() + body.slice(1)}</span>`;
     let fab = $app.querySelector('#hurry');
     if (!fab) { fab = document.createElement('div'); fab.id = 'hurry'; $app.appendChild(fab); }
     fab.innerHTML = hurryBtn;
@@ -822,8 +846,7 @@
           <h3>Jugadores <span class="muted">(${st.players.length})</span></h3>
           <ul class="list" id="lobby-list">${lobbyList(st)}</ul>
           ${few ? `<p class="muted small" style="margin-top:10px">Hacen falta al menos 3 jugadores.</p>` : ''}
-          <button class="btn-ghost btn-sm" data-act="toggleEmoji">${S.emojiOpen ? 'Listo' : 'Cambiar mi emoji'}</button>
-          ${S.emojiOpen ? emojiGrid(st.me.emoji) : ''}
+          <button class="btn-ghost btn-sm" data-act="toggleEmoji">Cambiar mi emoji</button>
         </div>
         ${st.me.isAdmin ? `
         <div class="card">
