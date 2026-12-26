@@ -606,7 +606,7 @@
       case 'choosing':
         return [me.isHost, me.isHost ? 'Te toca: elegí una palabra y leela en voz alta.' : `Esperá: ${pill(host)} tiene que elegir una palabra.`];
       case 'writing':
-        if (me.isHost) return [false, pend.length ? `Esperá: falta${pend.length > 1 ? 'n' : ''} escribir ${pills(pend)}. Mientras, leé la palabra en voz alta.` : 'Esperá: ya están todos.'];
+        if (me.isHost) return [true, pend.length ? `Te toca: leé la palabra en voz alta y esperá a que escriban ${pills(pend)}.` : 'Te toca: ya escribieron todos, pasá a leer.'];
         if (!me.participant) return [false, 'Esperá: entrás en la próxima ronda.'];
         return r.mySubmission ? [false, faltan('escribir')] : [true, 'Te toca: inventá una definición que suene de diccionario.'];
       case 'reading':
@@ -884,11 +884,8 @@
     writing(st) {
       const r = st.round;
       if (st.me.isHost) {
-        return wordCard(st, `
-          <div class="card soft" style="margin:14px 0 0">
-            <div class="small muted">Definición verdadera · solo la ves vos</div>
-            <p class="def" style="margin:6px 0 0">${esc(r.definition)}</p>
-          </div>`) + `
+        // Sin la definición a la vista: así no la lee por error mientras los demás escriben.
+        return wordCard(st) + `
           <button class="btn-secondary" data-act="closeWriting">Cerrar y pasar a leer</button>`;
       }
       if (!st.me.participant) return wordCard(st);
