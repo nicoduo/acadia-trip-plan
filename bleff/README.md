@@ -22,7 +22,8 @@ Cada jugador es host una vez por vuelta; el administrador de la sala elige 1, 2 
 
 Una franja arriba de la pantalla dice en todo momento qué te toca o a quién estás esperando.
 Si la espera pasa de 10 segundos aparece «¡Apurá! 🍅»: a quienes demoran les cae un tomatazo
-en la pantalla, que se limpia pasando el dedo o se va solo a los 10 segundos.
+en la pantalla, que se limpia pasando el dedo o se va solo a los 20 segundos. Cada jugador tiene 3 tomates
+por partida; el stock se ve arriba como «🍅 ×3».
 
 ## Sesión persistente
 

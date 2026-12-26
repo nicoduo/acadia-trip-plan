@@ -26,6 +26,7 @@ const MIN_PLAYERS = 3;
 const MAX_NAME = 20;
 const MAX_TEXT = 240;
 const CANDIDATES = 3;
+const TOMATOES_PER_GAME = 3;
 const EMOJIS = ['🦊','🐻','🐼','🐨','🐯','🦁','🐮','🐷','🐸','🐵','🐔','🐧','🦉','🦄','🐝','🐙','🦀','🐬','🦋','🐢','🦜','🦖','🐳','🐶','🐱','🐭','🦓','🦒','🐘','🦩','🌵','🌻','🍄','🍕','🍩','🍦','🥑','🍓','🍉','🌮','🍋','🥐','⚽','🎸','🎲','🎯','🚀','🌈','⭐','🔥','💎','🎩','👑','🧉','🎃','🎁','🪐','🏆','🎺','🛸'];
 
 // ---------------------------------------------------------------------------
@@ -94,6 +95,7 @@ function addPlayer(room, name, emoji) {
     token: id(24),
     name,
     emoji: pickEmoji(room, emoji),
+    tomatoes: TOMATOES_PER_GAME,
     score: 0,
     joinedAt: now(),
   };
@@ -279,7 +281,7 @@ function applyAction(room, player, body) {
     case 'start': {
       needAdmin(); needPhase('lobby', 'finished');
       if (room.players.length < MIN_PLAYERS) throw new GameError(`Hacen falta al menos ${MIN_PLAYERS} jugadores.`);
-      for (const p of room.players) p.score = 0;
+      for (const p of room.players) { p.score = 0; p.tomatoes = TOMATOES_PER_GAME; }
       room.history = [];
       let order = [];
       for (let c = 0; c < room.settings.cycles; c++) order = order.concat(shuffle(room.players.map((p) => p.id)));
@@ -311,13 +313,15 @@ function applyAction(room, player, body) {
     case 'hurry': {
       // Tomatazo a quienes están demorando la ronda. Uno cada 5 segundos por jugador.
       const now = Date.now();
+      if (!(player.tomatoes > 0)) throw new GameError('Te quedaste sin tomates por esta partida.');
       if (player.lastHurry && now - player.lastHurry < 5000) throw new GameError('Esperá un toque antes de volver a apurar.');
       const targets = hurryTargets(room).filter((pid) => pid !== player.id);
       if (hurryTargets(room).includes(player.id)) throw new GameError('Primero hacé lo tuyo.');
       if (!targets.length) throw new GameError('No hay a quién apurar.');
       player.lastHurry = now;
+      player.tomatoes -= 1;
       sendEvent(room.code, targets, 'tomato', { from: player.name, emoji: player.emoji });
-      return; // no cambia el estado
+      break; // el stock cambió: se manda el estado
     }
     case 'emoji': {
       const e = String(body.emoji || '');
@@ -433,7 +437,7 @@ function viewFor(room, me) {
     code: room.code,
     phase: room.phase,
     settings: room.settings,
-    me: { id: me.id, name: me.name, emoji: me.emoji, isAdmin, isHost, participant: !!r && r.participants.includes(me.id) },
+    me: { id: me.id, name: me.name, emoji: me.emoji, tomatoes: me.tomatoes, isAdmin, isHost, participant: !!r && r.participants.includes(me.id) },
     players,
     totalRounds: room.hostOrder.length,
     roundNumber: r ? r.number : room.hostOrder.length,
@@ -565,7 +569,7 @@ function load() {
     const arr = JSON.parse(fs.readFileSync(DATA_FILE, 'utf8'));
     for (const room of arr) {
       if (!room || !room.code) continue;
-      for (const p of room.players) if (!p.emoji) p.emoji = pickEmoji(room);
+      for (const p of room.players) { if (!p.emoji) p.emoji = pickEmoji(room); if (typeof p.tomatoes !== 'number') p.tomatoes = TOMATOES_PER_GAME; }
       rooms.set(room.code, room);
     }
     console.log(`Restauradas ${rooms.size} salas desde ${DATA_FILE}`);

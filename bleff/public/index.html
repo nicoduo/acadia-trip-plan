@@ -44,6 +44,8 @@
     padding: 6px 12px; font-weight: 700; letter-spacing: .12em; font-size: .95rem; width: auto; margin: 0; font-family: inherit;
   }
   .codepill::after { content: ' ▾'; letter-spacing: 0; opacity: .6; }
+  .stock { font-weight: 800; font-size: .95rem; margin-right: 10px; white-space: nowrap; }
+  .stock.empty { opacity: .45; }
   .menu { position: absolute; right: 16px; top: 58px; z-index: 40; background: #fff; color: var(--ink); border-radius: 14px;
     box-shadow: 0 12px 40px rgba(0,0,0,.4); padding: 6px; min-width: 220px; display: none; }
   .menu.open { display: block; }
@@ -174,11 +176,12 @@
   @keyframes popin { from { transform: scale(.6); opacity: 0; } to { transform: scale(1); opacity: 1; } }
   #tomato { position: fixed; inset: 0; z-index: 50; touch-action: none; }
   #tomato canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
-  #tomato .fly { position: absolute; left: 50%; top: 50%; font-size: 48px; line-height: 1; pointer-events: none;
-    transform: translate(-50%, -50%) translate(-45vw, 60vh) scale(.25) rotate(-40deg); animation: fly .5s cubic-bezier(.3,.6,.6,1) forwards; }
+  #tomato .fly { position: absolute; font-size: 48px; line-height: 1; pointer-events: none;
+    transform: translate(-50%, -50%) translate(var(--dx), var(--dy)) scale(.25) rotate(-40deg); animation: fly .5s cubic-bezier(.3,.6,.6,1) forwards; }
   @keyframes fly { to { transform: translate(-50%, -50%) translate(0, 0) scale(3.2) rotate(360deg); } }
-  #tomato .cap { position: absolute; left: 50%; top: 18%; transform: translateX(-50%); background: rgba(20,16,40,.85); color: #fff;
-    padding: 8px 14px; border-radius: 999px; font-weight: 800; white-space: nowrap; opacity: 0; animation: capin .4s .45s ease forwards; pointer-events: none; }
+  #tomato .cap { position: absolute; transform: translate(-50%, -50%); background: rgba(20,16,40,.85); color: #fff;
+    padding: 8px 14px; border-radius: 999px; font-weight: 800; white-space: nowrap; opacity: 0; animation: capin .4s .45s ease forwards, capout .5s 4s ease forwards; pointer-events: none; }
+  @keyframes capout { to { opacity: 0; } }
   #tomato .hint { position: absolute; left: 50%; bottom: 12%; transform: translateX(-50%); color: #fff; font-weight: 700; opacity: 0; white-space: nowrap;
     background: rgba(20,16,40,.7); padding: 6px 12px; border-radius: 999px; animation: capin .4s 1.2s ease forwards; pointer-events: none; }
   @keyframes capin { to { opacity: 1; } }
@@ -466,6 +469,12 @@
     renderRoom();
   }
 
+  function renderStock(st) {
+    const el = $app.querySelector('#stock'); if (!el) return;
+    const n = st.me.tomatoes ?? 0;
+    el.className = 'stock' + (n ? '' : ' empty');
+    el.textContent = `🍅 ×${n}`;
+  }
   function renderMenu() { const m = $app.querySelector('#menu'); if (m) m.classList.toggle('open', !!S.menuOpen); }
   function renderConn() {
     const d = $app.querySelector('#conn'); if (d) d.className = 'dot' + (S.connected ? ' on' : '');
@@ -526,6 +535,7 @@
         <header>
           <div class="logo">Ble<span>ff</span></div>
           <div class="spacer"></div>
+          <span id="stock" class="stock" title="Tomates que te quedan en esta partida"></span>
           <button class="codepill" data-act="menu" aria-haspopup="true">${esc(st.code)}</button>
           <span id="conn" class="dot${S.connected ? ' on' : ''}" title="Conexión"></span>
           <div id="menu" class="menu">
@@ -541,6 +551,7 @@
         <div id="room"></div>`;
     }
     renderConn();
+    renderStock(st);
     renderMenu();
     renderGuide(st);
     document.body.dataset.phase = st.phase;
@@ -628,7 +639,8 @@
     const canHurry = waitKey && waited >= HURRY_AFTER;
     if (waitKey && !canHurry) guideTimer = setTimeout(() => { if (S.state) renderGuide(S.state); }, HURRY_AFTER - waited + 50);
     const cooling = S.hurryAt && Date.now() - S.hurryAt < 5000;
-    const hurryBtn = canHurry ? `<button class="hurry" data-act="hurry" ${cooling ? 'disabled' : ''}>${cooling ? '🍅 ¡Lanzado!' : '¡Apurá! 🍅'}</button>` : '';
+    const stock = st.me.tomatoes ?? 0;
+    const hurryBtn = canHurry && stock > 0 ? `<button class="hurry" data-act="hurry" ${cooling ? 'disabled' : ''}>${cooling ? '🍅 ¡Lanzado!' : `¡Apurá! 🍅 <span class="muted small">×${stock}</span>`}</button>` : '';
     const tag = turn ? 'Te toca' : /^Escuchá/.test(text) ? 'Escuchá' : st.phase === 'finished' ? 'Fin' : 'Esperá';
     el.className = 'guide' + (turn ? ' turn' : '');
     const body = text.replace(/^(Te toca|Esperá|Escuchá): |^Fin del juego\. /, '');
@@ -636,29 +648,66 @@
   }
 
   // ----------------------------------------------------------- Tomatazo
-  // Un tomate vuela, se estrella y la pulpa chorrea despacio. Se limpia pasando el dedo;
-  // si no, se va solo a los 10 segundos.
-  function throwTomato({ from, emoji }) {
-    const old = document.getElementById('tomato');
-    if (old) old.remove();
+  // Cada tomate vuela, se estrella en un lugar distinto y la pulpa chorrea despacio. Se limpia
+  // pasando el dedo; si no, cada mancha se va sola a los 20 segundos. Varios conviven en la pantalla.
+  const TOMATO_TTL = 20000;
+  const T = { wrap: null, splats: [], raf: 0, last: 0, wiped: 0, lx: null, ly: null, W: 0, H: 0, paint: null, mask: null, view: null };
+  const rnd = (a, b) => a + Math.random() * (b - a);
+  const reds = ['#c62f27', '#d9423a', '#a8241d', '#e65a4f'];
+
+  function tomatoSetup() {
+    if (T.wrap) return;
     const wrap = document.createElement('div');
     wrap.id = 'tomato';
-    wrap.innerHTML = `<div class="fly">🍅</div><div class="cap">${emoji || ''} ${esc(from)} te apura</div><div class="hint">Pasá el dedo para limpiar</div>`;
+    wrap.innerHTML = `<div class="hint">Pasá el dedo para limpiar</div>`;
     const paint = document.createElement('canvas'), mask = document.createElement('canvas'), view = document.createElement('canvas');
     wrap.appendChild(view);
     document.body.appendChild(wrap);
     const dpr = Math.min(window.devicePixelRatio || 1, 2);
-    const W = innerWidth, Hh = innerHeight;
-    for (const c of [paint, mask, view]) { c.width = W * dpr; c.height = Hh * dpr; }
-    const pctx = paint.getContext('2d'), mctx = mask.getContext('2d'), vctx = view.getContext('2d');
-    for (const c of [pctx, mctx, vctx]) c.scale(dpr, dpr);
-    const rnd = (a, b) => a + Math.random() * (b - a);
-    const cx = W * rnd(.35, .65), cy = Hh * rnd(.3, .5);
-    const R = Math.min(W, Hh) * .22;
-    const reds = ['#c62f27', '#d9423a', '#a8241d', '#e65a4f'];
-    // Manchas fijas: mancha central irregular + salpicaduras.
-    const blobs = [];
-    const pts = []; const n = 16;
+    T.W = innerWidth; T.H = innerHeight;
+    for (const c of [paint, mask, view]) { c.width = T.W * dpr; c.height = T.H * dpr; c.getContext('2d').scale(dpr, dpr); }
+    Object.assign(T, { wrap, paint, mask, view, splats: [], wiped: 0, last: 0, lx: null, ly: null });
+    // Limpiar con el dedo: borra en la máscara; con suficiente recorrido (según cuántas manchas), se va todo.
+    const mctx = mask.getContext('2d');
+    const wipe = (e) => {
+      const x = e.clientX, y = e.clientY;
+      mctx.fillStyle = '#000'; mctx.strokeStyle = '#000'; mctx.lineWidth = 56; mctx.lineCap = 'round'; mctx.lineJoin = 'round';
+      if (T.lx !== null) { mctx.beginPath(); mctx.moveTo(T.lx, T.ly); mctx.lineTo(x, y); mctx.stroke(); T.wiped += Math.hypot(x - T.lx, y - T.ly); }
+      else { mctx.beginPath(); mctx.arc(x, y, 28, 0, Math.PI * 2); mctx.fill(); }
+      T.lx = x; T.ly = y;
+      const live = T.splats.filter((sp) => !sp.gone).length;
+      if (T.wiped > Math.max(T.W, T.H) * (1.6 + 0.6 * live)) tomatoFinish();
+    };
+    wrap.addEventListener('pointerdown', (e) => { T.lx = T.ly = null; wipe(e); });
+    wrap.addEventListener('pointermove', (e) => { if (e.buttons || e.pointerType === 'touch') wipe(e); });
+    wrap.addEventListener('pointerup', () => { T.lx = T.ly = null; });
+    wrap.addEventListener('pointercancel', () => { T.lx = T.ly = null; });
+    T.raf = requestAnimationFrame(tomatoFrame);
+  }
+
+  function tomatoFinish() {
+    if (!T.wrap) return;
+    cancelAnimationFrame(T.raf);
+    const w = T.wrap; T.wrap = null; T.splats = [];
+    w.classList.add('out');
+    setTimeout(() => w.remove(), 650);
+  }
+
+  // Un lugar lejos de las manchas que ya están.
+  function tomatoSpot() {
+    const { W, H } = T;
+    let best = null, bestD = -1;
+    for (let i = 0; i < 12; i++) {
+      const x = W * rnd(.25, .75), y = H * rnd(.2, .6);
+      const d = Math.min(Infinity, ...T.splats.filter((sp) => !sp.gone).map((sp) => Math.hypot(sp.cx - x, sp.cy - y)));
+      if (d > bestD) { bestD = d; best = [x, y]; }
+    }
+    return best;
+  }
+
+  function makeSplat(cx, cy) {
+    const R = Math.min(T.W, T.H) * .2;
+    const blobs = [], pts = [], n = 16;
     for (let i = 0; i < n; i++) { const a = (i / n) * Math.PI * 2; const r = R * (i % 2 ? rnd(1.05, 1.45) : rnd(.75, .95)); pts.push([cx + Math.cos(a) * r, cy + Math.sin(a) * r * .9]); }
     blobs.push({ poly: pts, color: reds[0] });
     for (let i = 0; i < 26; i++) {
@@ -666,83 +715,81 @@
       blobs.push({ x: cx + Math.cos(a) * d, y: cy + Math.sin(a) * d * .8, r: rnd(4, 16) * (1.3 - d / (R * 3)), color: reds[i % reds.length] });
     }
     const seeds = []; for (let i = 0; i < 14; i++) { const a = rnd(0, Math.PI * 2), d = rnd(0, R * .9); seeds.push({ x: cx + Math.cos(a) * d, y: cy + Math.sin(a) * d, rot: rnd(0, Math.PI) }); }
-    // Chorreaduras que caen lento.
-    const drips = []; for (let i = 0; i < 9; i++) { const x = cx + rnd(-R * .9, R * .9); drips.push({ x, y: cy + rnd(0, R * .6), len: 0, max: rnd(60, Hh * .45), speed: rnd(18, 45), w: rnd(6, 16) }); }
+    const drips = []; for (let i = 0; i < 9; i++) { const x = cx + rnd(-R * .9, R * .9); drips.push({ x, y: cy + rnd(0, R * .6), len: 0, max: rnd(60, T.H * .45), speed: rnd(14, 36), w: rnd(6, 16) }); }
+    return { cx, cy, R, blobs, seeds, drips, born: performance.now(), gone: false };
+  }
 
-    let started = 0, splatted = false, done = false, wiped = 0, raf = 0;
-    const paintScene = (dt) => {
-      pctx.clearRect(0, 0, W, Hh);
-      pctx.globalAlpha = .92;
-      for (const b of blobs) {
-        pctx.fillStyle = b.color; pctx.beginPath();
-        if (b.poly) {
-          const P = b.poly, L = P.length;
-          const mid = (i) => [(P[i][0] + P[(i + 1) % L][0]) / 2, (P[i][1] + P[(i + 1) % L][1]) / 2];
-          pctx.moveTo(...mid(L - 1));
-          for (let i = 0; i < L; i++) { const m = mid(i); pctx.quadraticCurveTo(P[i][0], P[i][1], m[0], m[1]); }
-          pctx.closePath();
-        }
-        else pctx.arc(b.x, b.y, b.r, 0, Math.PI * 2);
-        pctx.fill();
-      }
-      for (const d of drips) {
-        d.len = Math.min(d.max, d.len + d.speed * dt);
-        pctx.fillStyle = reds[1]; pctx.beginPath();
-        pctx.roundRect(d.x - d.w / 2, d.y, d.w, d.len, d.w / 2); pctx.fill();
-        pctx.beginPath(); pctx.arc(d.x, d.y + d.len, d.w * .7, 0, Math.PI * 2); pctx.fill();
-      }
-      pctx.fillStyle = '#f3d26b';
-      for (const sd of seeds) { pctx.save(); pctx.translate(sd.x, sd.y); pctx.rotate(sd.rot); pctx.beginPath(); pctx.ellipse(0, 0, 5, 3, 0, 0, Math.PI * 2); pctx.fill(); pctx.restore(); }
-      pctx.globalAlpha = .25; pctx.fillStyle = '#fff'; pctx.beginPath(); pctx.ellipse(cx - R * .3, cy - R * .35, R * .25, R * .12, -.6, 0, Math.PI * 2); pctx.fill();
-      pctx.globalAlpha = 1;
-    };
-    const compose = () => {
-      vctx.clearRect(0, 0, W, Hh);
-      vctx.drawImage(paint, 0, 0, W, Hh);
-      vctx.globalCompositeOperation = 'destination-out';
-      vctx.drawImage(mask, 0, 0, W, Hh);
-      vctx.globalCompositeOperation = 'source-over';
-    };
-    let last = 0;
-    const frame = (t) => {
-      if (done) return;
-      if (!last) last = t;
-      const dt = Math.min(.1, (t - last) / 1000); last = t;
-      if (splatted) { paintScene(dt); compose(); }
-      raf = requestAnimationFrame(frame);
-    };
-    const finish = () => {
-      if (done) return; done = true;
-      cancelAnimationFrame(raf);
-      wrap.classList.add('out');
-      setTimeout(() => wrap.remove(), 650);
-    };
-    // Limpiar con el dedo: borra en la máscara; con suficiente recorrido, se va.
-    let lx = null, ly = null;
-    const wipe = (e) => {
-      if (!splatted) return;
-      const x = e.clientX, y = e.clientY;
-      mctx.fillStyle = '#000'; mctx.strokeStyle = '#000'; mctx.lineWidth = 56; mctx.lineCap = 'round'; mctx.lineJoin = 'round';
-      if (lx !== null && (e.buttons || e.pointerType === 'touch')) {
-        mctx.beginPath(); mctx.moveTo(lx, ly); mctx.lineTo(x, y); mctx.stroke();
-        wiped += Math.hypot(x - lx, y - ly);
-      } else { mctx.beginPath(); mctx.arc(x, y, 28, 0, Math.PI * 2); mctx.fill(); }
-      lx = x; ly = y;
-      if (wiped > Math.max(W, Hh) * 2.2) finish();
-    };
-    wrap.addEventListener('pointerdown', (e) => { lx = e.clientX; ly = e.clientY; wipe(e); });
-    wrap.addEventListener('pointermove', (e) => { if (e.buttons || e.pointerType === 'touch') wipe(e); });
-    wrap.addEventListener('pointerup', () => { lx = ly = null; });
-    wrap.addEventListener('pointercancel', () => { lx = ly = null; });
+  function drawSplat(ctx, sp, dt, alpha) {
+    ctx.globalAlpha = .92 * alpha;
+    for (const b of sp.blobs) {
+      ctx.fillStyle = b.color; ctx.beginPath();
+      if (b.poly) {
+        const P = b.poly, L = P.length;
+        const mid = (i) => [(P[i][0] + P[(i + 1) % L][0]) / 2, (P[i][1] + P[(i + 1) % L][1]) / 2];
+        ctx.moveTo(...mid(L - 1));
+        for (let i = 0; i < L; i++) { const m = mid(i); ctx.quadraticCurveTo(P[i][0], P[i][1], m[0], m[1]); }
+        ctx.closePath();
+      } else ctx.arc(b.x, b.y, b.r, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    for (const d of sp.drips) {
+      d.len = Math.min(d.max, d.len + d.speed * dt);
+      ctx.fillStyle = reds[1]; ctx.beginPath();
+      ctx.roundRect(d.x - d.w / 2, d.y, d.w, d.len, d.w / 2); ctx.fill();
+      ctx.beginPath(); ctx.arc(d.x, d.y + d.len, d.w * .7, 0, Math.PI * 2); ctx.fill();
+    }
+    ctx.fillStyle = '#f3d26b';
+    for (const sd of sp.seeds) { ctx.save(); ctx.translate(sd.x, sd.y); ctx.rotate(sd.rot); ctx.beginPath(); ctx.ellipse(0, 0, 5, 3, 0, 0, Math.PI * 2); ctx.fill(); ctx.restore(); }
+    ctx.globalAlpha = .25 * alpha; ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.ellipse(sp.cx - sp.R * .3, sp.cy - sp.R * .35, sp.R * .25, sp.R * .12, -.6, 0, Math.PI * 2); ctx.fill();
+    ctx.globalAlpha = 1;
+  }
+
+  function tomatoFrame(t) {
+    if (!T.wrap) return;
+    if (!T.last) T.last = t;
+    const dt = Math.min(.1, (t - T.last) / 1000); T.last = t;
+    const pctx = T.paint.getContext('2d'), vctx = T.view.getContext('2d');
+    pctx.clearRect(0, 0, T.W, T.H);
+    let live = 0;
+    for (const sp of T.splats) {
+      if (sp.gone) continue;
+      const age = t - sp.born;
+      if (age >= TOMATO_TTL) { sp.gone = true; continue; }
+      const alpha = age > TOMATO_TTL - 700 ? (TOMATO_TTL - age) / 700 : 1; // se desvanece al final
+      drawSplat(pctx, sp, dt, alpha);
+      live++;
+    }
+    vctx.clearRect(0, 0, T.W, T.H);
+    vctx.drawImage(T.paint, 0, 0, T.W, T.H);
+    vctx.globalCompositeOperation = 'destination-out';
+    vctx.drawImage(T.mask, 0, 0, T.W, T.H);
+    vctx.globalCompositeOperation = 'source-over';
+    if (!live && T.splats.length) { tomatoFinish(); return; }
+    T.raf = requestAnimationFrame(tomatoFrame);
+  }
+
+  function throwTomato({ from, emoji }) {
+    tomatoSetup();
+    const [cx, cy] = tomatoSpot();
+    const fly = document.createElement('div');
+    fly.className = 'fly'; fly.textContent = '🍅';
+    fly.style.left = `${cx}px`; fly.style.top = `${cy}px`;
+    const fromLeft = Math.random() < .5;
+    fly.style.setProperty('--dx', `${fromLeft ? -cx - 60 : T.W - cx + 60}px`);
+    fly.style.setProperty('--dy', `${T.H - cy + 80}px`);
+    T.wrap.appendChild(fly);
+    const wrap = T.wrap;
     setTimeout(() => {
-      splatted = true; started = performance.now();
-      const fly = wrap.querySelector('.fly'); if (fly) fly.remove();
+      if (T.wrap !== wrap) return;
+      fly.remove();
+      T.splats.push(makeSplat(cx, cy));
+      const cap = document.createElement('div');
+      cap.className = 'cap'; cap.innerHTML = `${emoji || ''} ${esc(from)} te apura`;
+      cap.style.left = `${cx}px`; cap.style.top = `${Math.max(60, cy - T.H * .22)}px`;
+      wrap.appendChild(cap); setTimeout(() => cap.remove(), 4800);
       document.body.classList.remove('shake'); void document.body.offsetWidth; document.body.classList.add('shake');
       if (navigator.vibrate) navigator.vibrate([60, 40, 90]);
-      paintScene(0); compose();
-      setTimeout(finish, 10000);
     }, 500);
-    raf = requestAnimationFrame(frame);
   }
 
   function wordCard(st, extra = '') {
