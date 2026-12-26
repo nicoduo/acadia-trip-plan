@@ -39,10 +39,19 @@
   .logo { font-weight: 900; font-size: 1.5rem; letter-spacing: -.02em; }
   .logo span { color: var(--accent); }
   .spacer { flex: 1; }
-  .pill {
-    background: var(--bg2); border: 1px solid rgba(255,255,255,.12); border-radius: 999px;
-    padding: 6px 12px; font-weight: 700; letter-spacing: .12em; font-size: .95rem;
+  .codepill {
+    background: var(--bg2); border: 1px solid rgba(255,255,255,.12); border-radius: 999px; color: #fff;
+    padding: 6px 12px; font-weight: 700; letter-spacing: .12em; font-size: .95rem; width: auto; margin: 0; font-family: inherit;
   }
+  .codepill::after { content: ' ▾'; letter-spacing: 0; opacity: .6; }
+  .menu { position: absolute; right: 16px; top: 58px; z-index: 40; background: #fff; color: var(--ink); border-radius: 14px;
+    box-shadow: 0 12px 40px rgba(0,0,0,.4); padding: 6px; min-width: 220px; display: none; }
+  .menu.open { display: block; }
+  .menu button { display: block; width: 100%; text-align: left; margin: 0; padding: 12px 14px; border-radius: 10px; background: none; color: var(--ink); font-size: 1rem; }
+  .menu button:active { background: #f1ebdd; }
+  .menu .sep { height: 1px; background: #eee5d3; margin: 4px 6px; }
+  .menu .small { padding: 8px 14px 4px; }
+  header { position: relative; }
   .dot { width: 10px; height: 10px; border-radius: 50%; background: var(--bad); display: inline-block; }
   .dot.on { background: var(--ok); }
 
@@ -158,6 +167,24 @@
     padding: 3px 8px; border-radius: 999px; background: rgba(255,255,255,.14); margin-top: 1px; }
   .guide.turn { background: var(--accent); color: var(--accent-ink); border-color: transparent; font-weight: 700; }
   .guide.turn .tag { background: rgba(0,0,0,.18); }
+  .guide .body { flex: 1; }
+  .guide .hurry { display: block; margin: 8px 0 0; width: auto; padding: 7px 14px; font-size: .9rem; border-radius: 999px;
+    background: #fff; color: var(--ink); border: 2px solid var(--bad); font-weight: 900; animation: popin .35s ease; }
+  .guide .hurry:disabled { opacity: .5; }
+  @keyframes popin { from { transform: scale(.6); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+  #tomato { position: fixed; inset: 0; z-index: 50; touch-action: none; }
+  #tomato canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+  #tomato .fly { position: absolute; left: 50%; top: 50%; font-size: 48px; line-height: 1; pointer-events: none;
+    transform: translate(-50%, -50%) translate(-45vw, 60vh) scale(.25) rotate(-40deg); animation: fly .5s cubic-bezier(.3,.6,.6,1) forwards; }
+  @keyframes fly { to { transform: translate(-50%, -50%) translate(0, 0) scale(3.2) rotate(360deg); } }
+  #tomato .cap { position: absolute; left: 50%; top: 18%; transform: translateX(-50%); background: rgba(20,16,40,.85); color: #fff;
+    padding: 8px 14px; border-radius: 999px; font-weight: 800; white-space: nowrap; opacity: 0; animation: capin .4s .45s ease forwards; pointer-events: none; }
+  #tomato .hint { position: absolute; left: 50%; bottom: 12%; transform: translateX(-50%); color: #fff; font-weight: 700; opacity: 0; white-space: nowrap;
+    background: rgba(20,16,40,.7); padding: 6px 12px; border-radius: 999px; animation: capin .4s 1.2s ease forwards; pointer-events: none; }
+  @keyframes capin { to { opacity: 1; } }
+  #tomato.out { transition: opacity .6s; opacity: 0; pointer-events: none; }
+  body.shake { animation: shake .4s ease; }
+  @keyframes shake { 0%,100% { transform: none; } 20% { transform: translate(-6px, 3px); } 40% { transform: translate(6px, -4px); } 60% { transform: translate(-4px, 2px); } 80% { transform: translate(3px, -2px); } }
   .banner { background: var(--bad); color: #fff; text-align: center; padding: 8px; border-radius: 10px; margin-bottom: 12px; font-weight: 700; font-size: .9rem; }
   .toast {
     position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); background: #111; color: #fff;
@@ -280,6 +307,7 @@
       S.state = JSON.parse(ev.data); S.connected = true; S.view = 'room'; render();
     });
     es.addEventListener('gone', () => leaveLocally('La sala se cerró.'));
+    es.addEventListener('tomato', (ev) => { try { throwTomato(JSON.parse(ev.data)); } catch (e) { console.error(e); } });
     es.onerror = () => {
       S.connected = false; renderConn();
       if (++S.errors >= 3) { S.errors = 0; revalidate(); }
@@ -330,7 +358,15 @@
       } catch (e) { toast(e.message); } finally { busy(el, false); }
     },
     showJoin() { S.homeMode = 'join'; render(); },
-    toggleEmoji() { S.emojiOpen = !S.emojiOpen; render(); },
+    toggleEmoji() { S.emojiOpen = !S.emojiOpen; S.menuOpen = false; render(); },
+    menu() { S.menuOpen = !S.menuOpen; renderMenu(); },
+    async hurry(el) {
+      el.disabled = true; el.textContent = '🍅 ¡Lanzado!';
+      const prev = S.hurryAt; S.hurryAt = Date.now();
+      try { await act('hurry'); }
+      catch (e) { S.hurryAt = prev; if (S.state) renderGuide(S.state); return; }
+      setTimeout(() => { if (S.state) renderGuide(S.state); }, 5000);
+    },
     setEmoji(el) {
       const e = el.dataset.emoji;
       S.emoji = e; localStorage.setItem(LS_EMOJI, e); S.emojiOpen = false;
@@ -404,6 +440,8 @@
 
   $app.addEventListener('click', (ev) => {
     const el = ev.target.closest('[data-act]');
+    // Cualquier toque que no sea el propio botón del menú lo cierra.
+    if (S.menuOpen && !(el && el.dataset.act === 'menu')) { S.menuOpen = false; renderMenu(); }
     if (!el || el.disabled) return;
     const fn = handlers[el.dataset.act];
     if (fn) fn(el);
@@ -428,6 +466,7 @@
     renderRoom();
   }
 
+  function renderMenu() { const m = $app.querySelector('#menu'); if (m) m.classList.toggle('open', !!S.menuOpen); }
   function renderConn() {
     const d = $app.querySelector('#conn'); if (d) d.className = 'dot' + (S.connected ? ' on' : '');
     const b = $app.querySelector('#offline'); if (b) b.style.display = S.connected ? 'none' : '';
@@ -487,21 +526,25 @@
         <header>
           <div class="logo">Ble<span>ff</span></div>
           <div class="spacer"></div>
-          <div class="pill">${esc(st.code)}</div>
+          <button class="codepill" data-act="menu" aria-haspopup="true">${esc(st.code)}</button>
           <span id="conn" class="dot${S.connected ? ' on' : ''}" title="Conexión"></span>
+          <div id="menu" class="menu">
+            <div class="small muted">Sala ${esc(st.code)}</div>
+            <button data-act="share">Compartir el link</button>
+            <button data-act="toggleEmoji">Cambiar mi emoji</button>
+            <div class="sep"></div>
+            <button data-act="leave" style="color:var(--bad)">Salir de la sala</button>
+          </div>
         </header>
         <div id="offline" class="banner" style="display:${S.connected ? 'none' : ''}"><span class="spin"></span>Reconectando…</div>
         <div id="guide" class="guide"></div>
-        <div id="players" class="players"></div>
-        <div id="room"></div>
-        <div class="footer-actions">
-          <button class="btn-ghost btn-sm" data-act="leave">Salir de la sala</button>
-        </div>`;
+        <div id="room"></div>`;
     }
     renderConn();
+    renderMenu();
     renderGuide(st);
-    renderPlayers(st);
     document.body.dataset.phase = st.phase;
+    document.body.dataset.host = st.me.isHost ? '1' : '0';
     document.body.dataset.round = st.roundNumber;
 
     // El borrador de la definición pertenece a una ronda: al cambiar de palabra se vacía.
@@ -571,27 +614,135 @@
     return [false, ''];
   }
 
+  const HURRY_AFTER = 10000;
+  let guideTimer = null;
   function renderGuide(st) {
     const el = $app.querySelector('#guide');
+    if (!el) return;
     const [turn, text] = guideFor(st);
+    // Cuánto hace que esperamos lo mismo: si pasa de 10 s, aparece el botón para apurar.
+    const waitKey = turn || st.phase === 'finished' ? null : `${st.phase}:${st.roundNumber}:${text}`;
+    if (waitKey !== S.waitKey) { S.waitKey = waitKey; S.waitSince = Date.now(); }
+    clearTimeout(guideTimer);
+    const waited = waitKey ? Date.now() - S.waitSince : 0;
+    const canHurry = waitKey && waited >= HURRY_AFTER;
+    if (waitKey && !canHurry) guideTimer = setTimeout(() => { if (S.state) renderGuide(S.state); }, HURRY_AFTER - waited + 50);
+    const cooling = S.hurryAt && Date.now() - S.hurryAt < 5000;
+    const hurryBtn = canHurry ? `<button class="hurry" data-act="hurry" ${cooling ? 'disabled' : ''}>${cooling ? '🍅 ¡Lanzado!' : '¡Apurá! 🍅'}</button>` : '';
     const tag = turn ? 'Te toca' : /^Escuchá/.test(text) ? 'Escuchá' : st.phase === 'finished' ? 'Fin' : 'Esperá';
     el.className = 'guide' + (turn ? ' turn' : '');
     const body = text.replace(/^(Te toca|Esperá|Escuchá): |^Fin del juego\. /, '');
-    el.innerHTML = `<span class="tag">${tag}</span><span>${body.charAt(0).toUpperCase() + body.slice(1)}</span>`;
+    el.innerHTML = `<span class="tag">${tag}</span><span class="body">${body.charAt(0).toUpperCase() + body.slice(1)}${hurryBtn}</span>`;
   }
 
-  // La tira de jugadores con puntajes solo se muestra entre rondas (sala de espera, resultados y final).
-  // Durante la ronda se oculta para no distraer: quién falta se dice en el texto de cada pantalla.
-  function renderPlayers(st) {
-    const el = $app.querySelector('#players');
-    const between = ['lobby', 'results', 'finished'].includes(st.phase);
-    el.style.display = between ? '' : 'none';
-    if (!between) { el.innerHTML = ''; return; }
-    el.innerHTML = st.players.map((p) => `<span class="chip">
-        <span class="dot${p.online ? ' on' : ''}"></span>
-        <span class="em">${p.emoji || ''}</span> ${esc(p.name)}${p.isAdmin ? ' <span title="Administra la sala">★</span>' : ''}
-        <span class="score">${p.score}</span>
-      </span>`).join('');
+  // ----------------------------------------------------------- Tomatazo
+  // Un tomate vuela, se estrella y la pulpa chorrea despacio. Se limpia pasando el dedo;
+  // si no, se va solo a los 10 segundos.
+  function throwTomato({ from, emoji }) {
+    const old = document.getElementById('tomato');
+    if (old) old.remove();
+    const wrap = document.createElement('div');
+    wrap.id = 'tomato';
+    wrap.innerHTML = `<div class="fly">🍅</div><div class="cap">${emoji || ''} ${esc(from)} te apura</div><div class="hint">Pasá el dedo para limpiar</div>`;
+    const paint = document.createElement('canvas'), mask = document.createElement('canvas'), view = document.createElement('canvas');
+    wrap.appendChild(view);
+    document.body.appendChild(wrap);
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const W = innerWidth, Hh = innerHeight;
+    for (const c of [paint, mask, view]) { c.width = W * dpr; c.height = Hh * dpr; }
+    const pctx = paint.getContext('2d'), mctx = mask.getContext('2d'), vctx = view.getContext('2d');
+    for (const c of [pctx, mctx, vctx]) c.scale(dpr, dpr);
+    const rnd = (a, b) => a + Math.random() * (b - a);
+    const cx = W * rnd(.35, .65), cy = Hh * rnd(.3, .5);
+    const R = Math.min(W, Hh) * .22;
+    const reds = ['#c62f27', '#d9423a', '#a8241d', '#e65a4f'];
+    // Manchas fijas: mancha central irregular + salpicaduras.
+    const blobs = [];
+    const pts = []; const n = 16;
+    for (let i = 0; i < n; i++) { const a = (i / n) * Math.PI * 2; const r = R * (i % 2 ? rnd(1.05, 1.45) : rnd(.75, .95)); pts.push([cx + Math.cos(a) * r, cy + Math.sin(a) * r * .9]); }
+    blobs.push({ poly: pts, color: reds[0] });
+    for (let i = 0; i < 26; i++) {
+      const a = rnd(0, Math.PI * 2), d = R * rnd(.9, 2.6);
+      blobs.push({ x: cx + Math.cos(a) * d, y: cy + Math.sin(a) * d * .8, r: rnd(4, 16) * (1.3 - d / (R * 3)), color: reds[i % reds.length] });
+    }
+    const seeds = []; for (let i = 0; i < 14; i++) { const a = rnd(0, Math.PI * 2), d = rnd(0, R * .9); seeds.push({ x: cx + Math.cos(a) * d, y: cy + Math.sin(a) * d, rot: rnd(0, Math.PI) }); }
+    // Chorreaduras que caen lento.
+    const drips = []; for (let i = 0; i < 9; i++) { const x = cx + rnd(-R * .9, R * .9); drips.push({ x, y: cy + rnd(0, R * .6), len: 0, max: rnd(60, Hh * .45), speed: rnd(18, 45), w: rnd(6, 16) }); }
+
+    let started = 0, splatted = false, done = false, wiped = 0, raf = 0;
+    const paintScene = (dt) => {
+      pctx.clearRect(0, 0, W, Hh);
+      pctx.globalAlpha = .92;
+      for (const b of blobs) {
+        pctx.fillStyle = b.color; pctx.beginPath();
+        if (b.poly) {
+          const P = b.poly, L = P.length;
+          const mid = (i) => [(P[i][0] + P[(i + 1) % L][0]) / 2, (P[i][1] + P[(i + 1) % L][1]) / 2];
+          pctx.moveTo(...mid(L - 1));
+          for (let i = 0; i < L; i++) { const m = mid(i); pctx.quadraticCurveTo(P[i][0], P[i][1], m[0], m[1]); }
+          pctx.closePath();
+        }
+        else pctx.arc(b.x, b.y, b.r, 0, Math.PI * 2);
+        pctx.fill();
+      }
+      for (const d of drips) {
+        d.len = Math.min(d.max, d.len + d.speed * dt);
+        pctx.fillStyle = reds[1]; pctx.beginPath();
+        pctx.roundRect(d.x - d.w / 2, d.y, d.w, d.len, d.w / 2); pctx.fill();
+        pctx.beginPath(); pctx.arc(d.x, d.y + d.len, d.w * .7, 0, Math.PI * 2); pctx.fill();
+      }
+      pctx.fillStyle = '#f3d26b';
+      for (const sd of seeds) { pctx.save(); pctx.translate(sd.x, sd.y); pctx.rotate(sd.rot); pctx.beginPath(); pctx.ellipse(0, 0, 5, 3, 0, 0, Math.PI * 2); pctx.fill(); pctx.restore(); }
+      pctx.globalAlpha = .25; pctx.fillStyle = '#fff'; pctx.beginPath(); pctx.ellipse(cx - R * .3, cy - R * .35, R * .25, R * .12, -.6, 0, Math.PI * 2); pctx.fill();
+      pctx.globalAlpha = 1;
+    };
+    const compose = () => {
+      vctx.clearRect(0, 0, W, Hh);
+      vctx.drawImage(paint, 0, 0, W, Hh);
+      vctx.globalCompositeOperation = 'destination-out';
+      vctx.drawImage(mask, 0, 0, W, Hh);
+      vctx.globalCompositeOperation = 'source-over';
+    };
+    let last = 0;
+    const frame = (t) => {
+      if (done) return;
+      if (!last) last = t;
+      const dt = Math.min(.1, (t - last) / 1000); last = t;
+      if (splatted) { paintScene(dt); compose(); }
+      raf = requestAnimationFrame(frame);
+    };
+    const finish = () => {
+      if (done) return; done = true;
+      cancelAnimationFrame(raf);
+      wrap.classList.add('out');
+      setTimeout(() => wrap.remove(), 650);
+    };
+    // Limpiar con el dedo: borra en la máscara; con suficiente recorrido, se va.
+    let lx = null, ly = null;
+    const wipe = (e) => {
+      if (!splatted) return;
+      const x = e.clientX, y = e.clientY;
+      mctx.fillStyle = '#000'; mctx.strokeStyle = '#000'; mctx.lineWidth = 56; mctx.lineCap = 'round'; mctx.lineJoin = 'round';
+      if (lx !== null && (e.buttons || e.pointerType === 'touch')) {
+        mctx.beginPath(); mctx.moveTo(lx, ly); mctx.lineTo(x, y); mctx.stroke();
+        wiped += Math.hypot(x - lx, y - ly);
+      } else { mctx.beginPath(); mctx.arc(x, y, 28, 0, Math.PI * 2); mctx.fill(); }
+      lx = x; ly = y;
+      if (wiped > Math.max(W, Hh) * 2.2) finish();
+    };
+    wrap.addEventListener('pointerdown', (e) => { lx = e.clientX; ly = e.clientY; wipe(e); });
+    wrap.addEventListener('pointermove', (e) => { if (e.buttons || e.pointerType === 'touch') wipe(e); });
+    wrap.addEventListener('pointerup', () => { lx = ly = null; });
+    wrap.addEventListener('pointercancel', () => { lx = ly = null; });
+    setTimeout(() => {
+      splatted = true; started = performance.now();
+      const fly = wrap.querySelector('.fly'); if (fly) fly.remove();
+      document.body.classList.remove('shake'); void document.body.offsetWidth; document.body.classList.add('shake');
+      if (navigator.vibrate) navigator.vibrate([60, 40, 90]);
+      paintScene(0); compose();
+      setTimeout(finish, 10000);
+    }, 500);
+    raf = requestAnimationFrame(frame);
   }
 
   function wordCard(st, extra = '') {
@@ -629,10 +780,7 @@
             ${[1, 2, 3].map((n) => `<button data-act="settings" data-cycles="${n}" class="${st.settings.cycles === n ? 'on' : ''}">${n}</button>`).join('')}
           </div>
           <button class="btn-primary" data-act="start" ${few ? 'disabled' : ''}>Empezar a jugar</button>
-        </div>` : `
-        <div class="card dark center">
-          <p style="margin:0"><span class="spin"></span>Esperando a que ${pill(admin ? admin.name : 'alguien')} empiece el juego…</p>
-        </div>`}
+        </div>` : ''}
         <div class="card dark">
           <details>
             <summary>Cómo se juega</summary>
@@ -646,15 +794,7 @@
 
     choosing(st) {
       const r = st.round;
-      if (!st.me.isHost) {
-        return `
-          <div class="card dark center">
-            <div class="small muted">Ronda ${st.roundNumber} de ${st.totalRounds}</div>
-            <h2 style="margin-top:6px">Le toca a ${pill(r.hostName)}</h2>
-            <p class="pulse" style="margin:0">Está eligiendo una palabra…</p>
-          </div>
-          `;
-      }
+      if (!st.me.isHost) return '';
       if (S.customMode) {
         return `
           <div class="card" data-enter="lookup">
@@ -678,11 +818,6 @@
           </div>`;
       }
       return `
-        <div class="card dark">
-          <div class="small muted">Ronda ${st.roundNumber} de ${st.totalRounds}</div>
-          <h2 style="margin-top:6px">Sos el host</h2>
-          <p class="small" style="margin:0">Elegí una palabra. Después leela en voz alta (sin la definición) para que los demás inventen la suya.</p>
-        </div>
         ${r.candidates.map((c, i) => `
           <div class="card">
             <div class="word" style="font-size:1.7rem">${esc(c.w)}<span class="wtype">${esc(c.t)}</span></div>
@@ -701,31 +836,23 @@
             <div class="small muted">Definición verdadera · solo la ves vos</div>
             <p class="def" style="margin:6px 0 0">${esc(r.definition)}</p>
           </div>`) + `
-          <div class="card dark">
-            <p class="small" style="margin:0">Leé la palabra en voz alta. Los demás están escribiendo sus definiciones.</p>
-            <p class="pending" id="pending">${pendingText(r)}</p>
-            <button class="btn-secondary" data-act="closeWriting">Cerrar y pasar a leer</button>
-          </div>`;
+          <button class="btn-secondary" data-act="closeWriting">Cerrar y pasar a leer</button>`;
       }
-      if (!st.me.participant) {
-        return wordCard(st) + `<div class="card dark center"><p style="margin:0">Entraste con la ronda empezada. Jugás desde la próxima.</p></div>`;
-      }
+      if (!st.me.participant) return wordCard(st);
       if (r.mySubmission) {
         return wordCard(st) + `
           <div class="card">
             <div class="small muted">Tu definición · enviada ✓</div>
             <p class="def" style="margin:6px 0 0">${esc(r.mySubmission)}</p>
             <button class="btn-ghost" data-act="unsubmit">Editar</button>
-          </div>
-          <div class="card dark center"><p class="pending pulse" id="pending" style="margin:0">${pendingText(r)}</p></div>`;
+          </div>`;
       }
       return wordCard(st) + `
         <div class="card">
-          <label for="deftext">Inventá una definición que suene de diccionario</label>
+          <label for="deftext">Tu definición</label>
           <textarea id="deftext" maxlength="240" placeholder="Dicho de una persona: …">${esc(S.draft)}</textarea>
           <div class="counter" id="counter">${S.draft.length}/240</div>
           <button class="btn-primary" data-act="submit">Enviar definición</button>
-          <p class="pending" id="pending">${pendingText(r)}</p>
         </div>`;
     },
 
@@ -734,8 +861,7 @@
       if (st.me.isHost) {
         return wordCard(st) + `
           <div class="card">
-            <h3>Leé todas en voz alta, en este orden</h3>
-            <p class="muted small">La verdadera está marcada solo en tu pantalla. Leé todas con el mismo tono.</p>
+            <p class="muted small" style="margin-top:0">En este orden. La verdadera está marcada solo en tu pantalla: leé todas con el mismo tono.</p>
             ${r.options.map((o, i) => `
               <div class="opt${o.isReal ? ' real' : ''}">
                 <span class="num">${i + 1}</span><span class="txt">${esc(o.text)}</span>
@@ -744,29 +870,18 @@
             <button class="btn-primary" data-act="openVoting">Abrir la votación</button>
           </div>`;
       }
-      return wordCard(st) + `
-        <div class="card dark center">
-          <h2>Escuchá</h2>
-          <p class="pulse" style="margin:0">${pill(r.hostName)} está leyendo las definiciones. Enseguida votás.</p>
-        </div>`;
+      return wordCard(st);
     },
 
     voting(st) {
       const r = st.round;
       if (st.me.isHost) {
         return wordCard(st) + `
-          <div class="card">
-            <h3>Votación abierta</h3>
-            <p class="pending" id="pending">${pendingText(r, 'votar')}</p>
-            <button class="btn-secondary" data-act="closeVoting">Cerrar la votación</button>
-          </div>`;
+          <button class="btn-secondary" data-act="closeVoting">Cerrar la votación</button>`;
       }
-      if (!st.me.participant) {
-        return wordCard(st) + `<div class="card dark center"><p style="margin:0">Estás mirando esta ronda. Jugás desde la próxima.</p></div>`;
-      }
+      if (!st.me.participant) return wordCard(st);
       return wordCard(st) + `
         <div class="card">
-          <h3>¿Cuál es la definición verdadera?</h3>
           <div id="options">
             ${r.options.map((o, i) => `
               <button class="opt${o.mine ? ' mine' : ''}${r.myVote === o.id ? ' selected' : ''}" data-act="vote" data-id="${o.id}" ${o.mine ? 'disabled' : ''}>
@@ -774,7 +889,6 @@
                 ${o.mine ? `<div class="meta">Esta es la tuya</div>` : ''}
               </button>`).join('')}
           </div>
-          <p class="pending" id="pending">${pendingText(r, 'votar')}</p>
         </div>`;
     },
 
@@ -784,16 +898,10 @@
         return wordCard(st) + `
           <div class="card">
             <h3>${r.pending && r.pending.length ? 'Votación cerrada' : 'Ya votaron todos'}</h3>
-            <p class="muted small">Nadie ve nada todavía. Cuando quieras, mostrá quién escribió qué y cómo votaron.</p>
             <button class="btn-primary" data-act="reveal">Mostrar los resultados</button>
           </div>`;
       }
-      return wordCard(st) + `
-        <div class="card dark center">
-          <h2>Votación cerrada</h2>
-          <p class="pulse" style="margin:0">${pill(r.hostName)} va a mostrar los resultados.</p>
-          ${st.me.isAdmin ? `<button class="btn-ghost btn-sm" style="margin-top:12px" data-act="reveal">Mostrarlos yo (si el host no puede)</button>` : ''}
-        </div>`;
+      return wordCard(st) + (st.me.isAdmin ? `<button class="btn-ghost" data-act="reveal">Mostrar los resultados yo (si el host no puede)</button>` : '');
     },
 
     results(st) {
@@ -808,15 +916,14 @@
           <h3>Así votaron</h3>
           ${r.options.map((o, i) => {
             const names = pills(o.voters);
-            const author = pill(o.authorName) + (o.mine ? ' (vos)' : '');
             const who = o.isReal
-              ? `<div class="line"><span class="badge">Definición verdadera</span></div>
-                 <div class="line">${o.voters.length ? `<b>Acertaron:</b> ${names} <span class="pts">+1 cada uno</span>` : 'Nadie la acertó.'}</div>`
-              : `<div class="line"><b>La escribió:</b> ${author}</div>
-                 <div class="line">${o.voters.length ? `<b>Le creyeron:</b> ${names} <span class="pts">+${o.voters.length} para ${esc(o.authorName)}</span>` : 'Nadie le creyó.'}</div>`;
+              ? `<div class="line">${o.voters.length ? `<b>Acertaron:</b> ${names} <span class="pts">+1 cada uno</span>` : 'Nadie la acertó.'}</div>`
+              : `<div class="line">${o.voters.length ? `<b>Le creyeron:</b> ${names} <span class="pts">+${o.voters.length} para ${esc(o.authorName)}</span>` : 'Nadie le creyó.'}</div>`;
+            const head = o.isReal ? '<span class="badge">Verdadera</span>' : pill(o.authorName) + (o.mine ? ' <span class="muted small">(vos)</span>' : '');
             return `
             <div class="opt${o.isReal ? ' real' : ''}">
-              <span class="num">${i + 1}</span><span class="txt">${esc(o.text)}</span>
+              <div class="line" style="margin-bottom:6px">${head}</div>
+              <span class="txt">${esc(o.text)}</span>
               <div class="who">${who}</div>
             </div>`;
           }).join('')}
@@ -824,7 +931,7 @@
         <div class="card">
           <h3>Tabla de posiciones</h3>
           <ul class="list">${scoreList(st, r.delta)}</ul>
-          ${st.me.isHost || st.me.isAdmin ? `<button class="btn-primary" data-act="next">${last ? 'Ver el resultado final' : 'Siguiente ronda'}</button>` : `<p class="muted small center" style="margin-top:10px">${pill(r.hostName)} pasa a la siguiente ronda.</p>`}
+          ${st.me.isHost || st.me.isAdmin ? `<button class="btn-primary" data-act="next">${last ? 'Ver el resultado final' : 'Siguiente ronda'}</button>` : ''}
         </div>`;
     },
 
@@ -843,8 +950,7 @@
         ${st.history.length ? `<div class="card dark"><h3>Palabras de hoy</h3><p class="small" style="margin:0">${st.history.map((h) => `<i>${esc(h.word)}</i> (${pill(h.hostName)})`).join(' · ')}</p></div>` : ''}
         ${st.me.isAdmin ? `
           <button class="btn-primary" data-act="start">Jugar otra vez</button>
-          <button class="btn-ghost" data-act="toLobby">Volver a la sala</button>` : `
-          <div class="card dark center"><p style="margin:0">Quien administra la sala puede empezar otra partida.</p></div>`}`;
+          <button class="btn-ghost" data-act="toLobby">Volver a la sala</button>` : ''}`;
     },
   };
 

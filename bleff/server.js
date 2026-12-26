@@ -196,6 +196,18 @@ function scoreRound(room) {
   room.phase = 'results';
 }
 
+// A quién se está esperando en cada fase (a quién le cae el tomate).
+function hurryTargets(room) {
+  const r = room.round;
+  switch (room.phase) {
+    case 'lobby': return room.players.length >= 3 ? [room.adminId] : [];
+    case 'choosing': case 'reading': case 'voted': case 'results': return r ? [r.hostId] : [];
+    case 'writing': return r.participants.filter((pid) => !r.submissions[pid]);
+    case 'voting': return r.participants.filter((pid) => !r.votes[pid]);
+  }
+  return [];
+}
+
 function maybeAutoAdvance(room) {
   const r = room.round;
   if (!r) return;
@@ -295,6 +307,17 @@ function applyAction(room, player, body) {
     case 'leave': {
       removePlayer(room, player.id);
       break;
+    }
+    case 'hurry': {
+      // Tomatazo a quienes están demorando la ronda. Uno cada 5 segundos por jugador.
+      const now = Date.now();
+      if (player.lastHurry && now - player.lastHurry < 5000) throw new GameError('Esperá un toque antes de volver a apurar.');
+      const targets = hurryTargets(room).filter((pid) => pid !== player.id);
+      if (hurryTargets(room).includes(player.id)) throw new GameError('Primero hacé lo tuyo.');
+      if (!targets.length) throw new GameError('No hay a quién apurar.');
+      player.lastHurry = now;
+      sendEvent(room.code, targets, 'tomato', { from: player.name, emoji: player.emoji });
+      return; // no cambia el estado
     }
     case 'emoji': {
       const e = String(body.emoji || '');
@@ -486,6 +509,12 @@ function dropConn(code, pid, res) {
 
 function sendState(res, room, player) {
   res.write(`event: state\ndata: ${JSON.stringify(viewFor(room, player))}\n\n`);
+}
+
+function sendEvent(code, pids, name, data) {
+  const m = conns.get(code);
+  if (!m) return;
+  for (const pid of pids) for (const res of m.get(pid) || []) res.write(`event: ${name}\ndata: ${JSON.stringify(data)}\n\n`);
 }
 
 function broadcast(room) {

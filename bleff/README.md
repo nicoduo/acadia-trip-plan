@@ -20,6 +20,10 @@ Juego de definiciones inventadas para jugar en familia, cada uno desde su celula
 
 Cada jugador es host una vez por vuelta; el administrador de la sala elige 1, 2 o 3 vueltas.
 
+Una franja arriba de la pantalla dice en todo momento qué te toca o a quién estás esperando.
+Si la espera pasa de 10 segundos aparece «¡Apurá! 🍅»: a quienes demoran les cae un tomatazo
+en la pantalla, que se limpia pasando el dedo o se va solo a los 10 segundos.
+
 ## Sesión persistente
 
 Al entrar, el celular guarda un token de sesión en `localStorage`. Si se cierra la ventana,
