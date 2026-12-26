@@ -281,7 +281,7 @@ function applyAction(room, player, body) {
     case 'start': {
       needAdmin(); needPhase('lobby', 'finished');
       if (room.players.length < MIN_PLAYERS) throw new GameError(`Hacen falta al menos ${MIN_PLAYERS} jugadores.`);
-      for (const p of room.players) { p.score = 0; p.tomatoes = TOMATOES_PER_GAME; }
+      for (const p of room.players) { p.score = 0; p.tomatoes = TOMATOES_PER_GAME; p.hit = 0; }
       room.history = [];
       let order = [];
       for (let c = 0; c < room.settings.cycles; c++) order = order.concat(shuffle(room.players.map((p) => p.id)));
@@ -320,6 +320,7 @@ function applyAction(room, player, body) {
       if (!targets.length) throw new GameError('No hay a quién apurar.');
       player.lastHurry = now;
       player.tomatoes -= 1;
+      for (const pid of targets) { const t = playerById(room, pid); if (t) t.hit = (t.hit || 0) + 1; }
       sendEvent(room.code, targets, 'tomato', { from: player.name, emoji: player.emoji });
       break; // el stock cambió: se manda el estado
     }
@@ -425,6 +426,7 @@ function viewFor(room, me) {
     name: p.name,
     emoji: p.emoji,
     score: p.score,
+    hit: p.hit || 0,
     online: (online.get(p.id) || new Set()).size > 0,
     isAdmin: p.id === room.adminId,
     isHost: !!r && r.hostId === p.id,

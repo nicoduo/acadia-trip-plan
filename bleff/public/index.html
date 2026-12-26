@@ -1016,12 +1016,26 @@
           </div>
           <ul class="list">${scoreList(st)}</ul>
         </div>
+        ${tomatoMention(st)}
         ${st.history.length ? `<div class="card dark"><h3>Palabras de hoy</h3><p class="small" style="margin:0">${st.history.map((h) => `<i>${esc(h.word)}</i> (${pill(h.hostName)})`).join(' · ')}</p></div>` : ''}
         ${st.me.isAdmin ? `
           <button class="btn-primary" data-act="start">Jugar otra vez</button>
           <button class="btn-ghost" data-act="toLobby">Volver a la sala</button>` : ''}`;
     },
   };
+
+  // Mención especial: quien más tomatazos recibió en la partida.
+  function tomatoMention(st) {
+    const max = Math.max(0, ...st.players.map((p) => p.hit || 0));
+    if (!max) return '';
+    const tops = st.players.filter((p) => (p.hit || 0) === max);
+    const quien = tops.length > 1 ? `Empate entre ${pills(tops.map((p) => p.name))}` : pill(tops[0].name);
+    return `<div class="card center">
+      <div style="font-size:2.6rem;line-height:1">🍅</div>
+      <h3 style="margin:6px 0 2px">Mención tomate</h3>
+      <p style="margin:0">${quien}: ${max === 1 ? 'un tomatazo' : `${max} tomatazos`} recibido${max === 1 ? '' : 's'}. ${tops.length > 1 ? 'Más apurados de la noche.' : 'La persona más apurada de la noche.'}</p>
+    </div>`;
+  }
 
   function lobbyList(st) {
     return st.players.map((p) => `
