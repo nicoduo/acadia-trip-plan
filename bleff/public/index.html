@@ -170,9 +170,12 @@
   .guide.turn { background: var(--accent); color: var(--accent-ink); border-color: transparent; font-weight: 700; }
   .guide.turn .tag { background: rgba(0,0,0,.18); }
   .guide .body { flex: 1; }
-  .guide .hurry { display: block; margin: 8px 0 0; width: auto; padding: 7px 14px; font-size: .9rem; border-radius: 999px;
-    background: #fff; color: var(--ink); border: 2px solid var(--bad); font-weight: 900; animation: popin .35s ease; }
-  .guide .hurry:disabled { opacity: .5; }
+  /* Botón flotante: fuera del flujo, no mueve nada al aparecer. */
+  .hurry { position: fixed; right: 16px; bottom: calc(16px + env(safe-area-inset-bottom)); z-index: 30; width: auto; margin: 0;
+    padding: 12px 18px; font-size: 1rem; border-radius: 999px; background: #fff; color: var(--ink); border: 2px solid var(--bad);
+    font-weight: 900; box-shadow: 0 8px 24px rgba(0,0,0,.35); animation: popin .35s ease; }
+  .hurry:disabled { opacity: .6; }
+  #room { padding-bottom: 76px; } /* lugar para el botón flotante */
   @keyframes popin { from { transform: scale(.6); opacity: 0; } to { transform: scale(1); opacity: 1; } }
   #tomato { position: fixed; inset: 0; z-index: 50; touch-action: none; }
   #tomato canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
@@ -640,11 +643,14 @@
     if (waitKey && !canHurry) guideTimer = setTimeout(() => { if (S.state) renderGuide(S.state); }, HURRY_AFTER - waited + 50);
     const cooling = S.hurryAt && Date.now() - S.hurryAt < 5000;
     const stock = st.me.tomatoes ?? 0;
-    const hurryBtn = canHurry && stock > 0 ? `<button class="hurry" data-act="hurry" ${cooling ? 'disabled' : ''}>${cooling ? '🍅 ¡Lanzado!' : `¡Apurá! 🍅 <span class="muted small">×${stock}</span>`}</button>` : '';
+    const hurryBtn = canHurry && stock > 0 ? `<button class="hurry" data-act="hurry" ${cooling ? 'disabled' : ''}>${cooling ? '🍅 ¡Lanzado!' : '¡Apurá! 🍅'}</button>` : '';
     const tag = turn ? 'Te toca' : /^Escuchá/.test(text) ? 'Escuchá' : st.phase === 'finished' ? 'Fin' : 'Esperá';
     el.className = 'guide' + (turn ? ' turn' : '');
     const body = text.replace(/^(Te toca|Esperá|Escuchá): |^Fin del juego\. /, '');
-    el.innerHTML = `<span class="tag">${tag}</span><span class="body">${body.charAt(0).toUpperCase() + body.slice(1)}${hurryBtn}</span>`;
+    el.innerHTML = `<span class="tag">${tag}</span><span class="body">${body.charAt(0).toUpperCase() + body.slice(1)}</span>`;
+    let fab = $app.querySelector('#hurry');
+    if (!fab) { fab = document.createElement('div'); fab.id = 'hurry'; $app.appendChild(fab); }
+    fab.innerHTML = hurryBtn;
   }
 
   // ----------------------------------------------------------- Tomatazo
