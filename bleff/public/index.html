@@ -125,7 +125,11 @@
   .opt .badge { background: var(--real-ink); color: #fff; border-radius: 999px; padding: 2px 9px; font-weight: 800; font-size: .75rem; }
   .opt .badge.author { background: var(--bg2); }
   .opt .pts { margin-left: auto; font-weight: 900; color: var(--ok); font-size: 1.05rem; }
-  .voter { background: #efe6d2; border-radius: 999px; padding: 2px 8px; color: var(--ink); }
+  .opt .who { margin-top: 10px; padding-top: 8px; border-top: 1px dashed rgba(0,0,0,.12); font-size: .9rem; color: var(--muted); line-height: 1.5; }
+  .opt .who b { color: var(--ink); }
+  .opt .who .line + .line { margin-top: 2px; }
+  .opt .who .pts { margin-left: 6px; color: var(--ok); font-weight: 800; white-space: nowrap; }
+  .opt.real .who { border-top-color: rgba(23,106,68,.25); }
 
   .segment { display: flex; background: #e9dfca; border-radius: 12px; padding: 4px; gap: 4px; margin-top: 6px; }
   .segment button { margin: 0; padding: 10px; background: transparent; color: var(--ink); border-radius: 9px; font-weight: 700; }
@@ -701,15 +705,20 @@
           </div>`) + `
         <div class="card">
           <h3>Así votaron</h3>
-          ${r.options.map((o, i) => `
+          ${r.options.map((o, i) => {
+            const names = o.voters.map(esc).join(', ');
+            const author = esc(o.authorName) + (o.mine ? ' (vos)' : '');
+            const who = o.isReal
+              ? `<div class="line"><span class="badge">Definición verdadera</span></div>
+                 <div class="line">${o.voters.length ? `<b>Acertaron:</b> ${names} <span class="pts">+1 cada uno</span>` : 'Nadie la acertó.'}</div>`
+              : `<div class="line"><b>La escribió:</b> ${author}</div>
+                 <div class="line">${o.voters.length ? `<b>Le creyeron:</b> ${names} <span class="pts">+${o.voters.length} para ${esc(o.authorName)}</span>` : 'Nadie le creyó.'}</div>`;
+            return `
             <div class="opt${o.isReal ? ' real' : ''}">
               <span class="num">${i + 1}</span><span class="txt">${esc(o.text)}</span>
-              <div class="meta">
-                ${o.isReal ? `<span class="badge">verdadera</span>` : `<span class="badge author">${esc(o.authorName)}</span>`}
-                ${o.voters.length ? o.voters.map((v) => `<span class="voter">${esc(v)}</span>`).join('') : `<span>nadie la votó</span>`}
-                <span class="pts">${o.voters.length ? '+' + o.voters.length : ''}</span>
-              </div>
-            </div>`).join('')}
+              <div class="who">${who}</div>
+            </div>`;
+          }).join('')}
         </div>
         <div class="card">
           <h3>Puntos</h3>
