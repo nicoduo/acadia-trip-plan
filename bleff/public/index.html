@@ -194,6 +194,8 @@
   function saveSession(s) { S.session = s; if (s) localStorage.setItem(LS_SESSION, JSON.stringify(s)); else localStorage.removeItem(LS_SESSION); }
   function esc(s) { return String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); }
   function list(names) { return names.map(esc).join(', '); }
+  // Un código son 4 letras: limpia lo que venga del link o de un pegado («PNGW Entrá a jugar…» -> «PNGW»).
+  function cleanCode(raw) { return String(raw || '').toUpperCase().replace(/[^A-Z]/g, '').slice(0, 4); }
 
   let toastTimer;
   function toast(msg) {
@@ -281,7 +283,7 @@
     },
     async join(el) {
       const name = valueOf('#jname');
-      const code = valueOf('#jcode').toUpperCase();
+      const code = cleanCode(valueOf('#jcode'));
       if (!name) return toast('Poné tu nombre.');
       if (code.length !== 4) return toast('El código tiene 4 letras.');
       localStorage.setItem(LS_NAME, name);
@@ -296,7 +298,7 @@
     showCreate() { S.homeMode = 'create'; render(); },
     async share() {
       const url = `${location.origin}/?sala=${S.state.code}`;
-      const text = `Entrá a jugar al Bleff. Sala ${S.state.code}: ${url}`;
+      const text = `Entrá a jugar al Bleff, sala ${S.state.code}`;
       if (navigator.share) { try { await navigator.share({ title: 'Bleff', text, url }); } catch {} return; }
       try { await navigator.clipboard.writeText(url); toast('Link copiado.'); } catch { toast(url); }
     },
@@ -370,7 +372,7 @@
       S.draft = ev.target.value;
       const c = $app.querySelector('#counter'); if (c) c.textContent = `${ev.target.value.length}/240`;
     }
-    if (ev.target.id === 'jcode') ev.target.value = ev.target.value.toUpperCase().replace(/[^A-Z]/g, '').slice(0, 4);
+    if (ev.target.id === 'jcode') ev.target.value = cleanCode(ev.target.value);
   });
   $app.addEventListener('keydown', (ev) => {
     if (ev.key === 'Enter' && ev.target.tagName === 'INPUT') {
@@ -392,7 +394,7 @@
 
   function renderHome() {
     const name = localStorage.getItem(LS_NAME) || '';
-    const prefill = new URLSearchParams(location.search).get('sala') || '';
+    const prefill = cleanCode(new URLSearchParams(location.search).get('sala'));
     const mode = S.homeMode || (prefill ? 'join' : 'create');
     S.screenKey = null;
     $app.innerHTML = `
@@ -413,7 +415,7 @@
       <div class="card" data-enter="join">
         <h2>Unirse a una sala</h2>
         <label for="jcode">Código de la sala</label>
-        <input id="jcode" class="code" maxlength="4" autocomplete="off" autocapitalize="characters" value="${esc(prefill.toUpperCase())}" placeholder="ABCD">
+        <input id="jcode" class="code" maxlength="4" autocomplete="off" autocapitalize="characters" value="${esc(prefill)}" placeholder="ABCD">
         <label for="jname">Tu nombre</label>
         <input id="jname" maxlength="20" autocomplete="off" value="${esc(name)}" placeholder="Cómo te ven los demás">
         <button class="btn-primary" data-act="join">Entrar</button>
@@ -786,8 +788,8 @@
 
   // -------------------------------------------------------------------- boot
   (async function boot() {
-    const prefill = new URLSearchParams(location.search).get('sala');
-    if (S.session && prefill && prefill.toUpperCase() !== S.session.code) {
+    const prefill = cleanCode(new URLSearchParams(location.search).get('sala'));
+    if (S.session && prefill && prefill !== S.session.code) {
       // Abrió el link de otra sala: dejamos la anterior.
       saveSession(null);
     }
