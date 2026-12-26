@@ -26,6 +26,7 @@ const MIN_PLAYERS = 3;
 const MAX_NAME = 20;
 const MAX_TEXT = 240;
 const CANDIDATES = 3;
+const EMOJIS = ['🦊','🐻','🐼','🐨','🐯','🦁','🐮','🐷','🐸','🐵','🐔','🐧','🦉','🦄','🐝','🐙','🦀','🐬','🦋','🐢','🦜','🦖','🐳','🐶','🐱','🐭','🦓','🦒','🐘','🦩','🌵','🌻','🍄','🍕','🍩','🍦','🥑','🍓','🍉','🌮','🍋','🥐','⚽','🎸','🎲','🎯','🚀','🌈','⭐','🔥','💎','🎩','👑','🧉','🎃','🎁','🪐','🏆','🎺','🛸'];
 
 // ---------------------------------------------------------------------------
 // Estado
@@ -57,7 +58,7 @@ function shuffle(arr) {
   return a;
 }
 
-function createRoom(adminName) {
+function createRoom(adminName, adminEmoji) {
   const code = newCode();
   const room = {
     code,
@@ -73,17 +74,26 @@ function createRoom(adminName) {
     round: null,
     history: [],
   };
-  const p = addPlayer(room, adminName);
+  const p = addPlayer(room, adminName, adminEmoji);
   room.adminId = p.id;
   rooms.set(code, room);
   return { room, player: p };
 }
 
-function addPlayer(room, name) {
+function pickEmoji(room, wanted) {
+  if (wanted && EMOJIS.includes(wanted)) return wanted;
+  const used = new Set(room.players.map((p) => p.emoji));
+  const free = EMOJIS.filter((e) => !used.has(e));
+  const pool = free.length ? free : EMOJIS;
+  return pool[crypto.randomInt(pool.length)];
+}
+
+function addPlayer(room, name, emoji) {
   const p = {
     id: id(6),
     token: id(24),
     name,
+    emoji: pickEmoji(room, emoji),
     score: 0,
     joinedAt: now(),
   };
@@ -286,6 +296,12 @@ function applyAction(room, player, body) {
       removePlayer(room, player.id);
       break;
     }
+    case 'emoji': {
+      const e = String(body.emoji || '');
+      if (!EMOJIS.includes(e)) throw new GameError('Ese emoji no está en la lista.');
+      player.emoji = e;
+      break;
+    }
     case 'reroll': {
       needHostOrAdmin(); needPhase('choosing');
       r.candidates = pickCandidates(room);
@@ -380,6 +396,7 @@ function viewFor(room, me) {
   const players = room.players.map((p) => ({
     id: p.id,
     name: p.name,
+    emoji: p.emoji,
     score: p.score,
     online: (online.get(p.id) || new Set()).size > 0,
     isAdmin: p.id === room.adminId,
@@ -393,7 +410,7 @@ function viewFor(room, me) {
     code: room.code,
     phase: room.phase,
     settings: room.settings,
-    me: { id: me.id, name: me.name, isAdmin, isHost, participant: !!r && r.participants.includes(me.id) },
+    me: { id: me.id, name: me.name, emoji: me.emoji, isAdmin, isHost, participant: !!r && r.participants.includes(me.id) },
     players,
     totalRounds: room.hostOrder.length,
     roundNumber: r ? r.number : room.hostOrder.length,
@@ -517,7 +534,11 @@ function load() {
   try {
     if (!fs.existsSync(DATA_FILE)) return;
     const arr = JSON.parse(fs.readFileSync(DATA_FILE, 'utf8'));
-    for (const room of arr) if (room && room.code) rooms.set(room.code, room);
+    for (const room of arr) {
+      if (!room || !room.code) continue;
+      for (const p of room.players) if (!p.emoji) p.emoji = pickEmoji(room);
+      rooms.set(room.code, room);
+    }
     console.log(`Restauradas ${rooms.size} salas desde ${DATA_FILE}`);
   } catch (e) {
     console.error('No se pudo leer el estado guardado:', e.message);
@@ -588,6 +609,9 @@ async function handle(req, res) {
     return res.end(req.method === 'HEAD' ? undefined : INDEX);
   }
 
+  // GET /api/emojis -> lista de emojis disponibles
+  if (parts.length === 2 && parts[1] === 'emojis' && req.method === 'GET') return json(res, 200, { emojis: EMOJIS });
+
   // GET /api/define?w=palabra  -> definición del diccionario local
   if (parts.length === 2 && parts[1] === 'define' && req.method === 'GET') {
     const q = String(u.searchParams.get('w') || '').slice(0, 60);
@@ -600,7 +624,7 @@ async function handle(req, res) {
   // POST /api/rooms  {name}
   if (parts.length === 2 && parts[1] === 'rooms' && req.method === 'POST') {
     const body = await readBody(req);
-    const { room, player } = createRoom(cleanName(body.name));
+    const { room, player } = createRoom(cleanName(body.name), body.emoji);
     scheduleSave();
     return json(res, 201, { code: room.code, token: player.token, playerId: player.id });
   }
@@ -618,7 +642,7 @@ async function handle(req, res) {
       if (room.players.some((p) => p.name.toLowerCase() === name.toLowerCase())) {
         throw new GameError('Ya hay alguien con ese nombre en la sala. Probá con otro.');
       }
-      player = addPlayer(room, name);
+      player = addPlayer(room, name, body.emoji);
       touch(room); scheduleSave(); broadcast(room);
     }
     return json(res, 200, { code: room.code, token: player.token, playerId: player.id });

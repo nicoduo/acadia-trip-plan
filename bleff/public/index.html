@@ -130,6 +130,15 @@
   .opt .who .line + .line { margin-top: 2px; }
   .opt .who .pts { margin-left: 6px; color: var(--ok); font-weight: 800; white-space: nowrap; }
   .opt.real .who { border-top-color: rgba(23,106,68,.25); }
+  .pill { display: inline-flex; align-items: center; gap: 4px; background: rgba(120,110,160,.18); border-radius: 999px;
+    padding: 1px 9px 1px 5px; font-weight: 600; white-space: nowrap; vertical-align: baseline; line-height: 1.4; }
+  .pill .em { font-size: 1.05em; }
+  .dark .pill, .guide .pill, .chip .pill { background: rgba(255,255,255,.14); }
+  .guide.turn .pill { background: rgba(0,0,0,.14); }
+  .emoji-btn { width: 54px; flex: none; font-size: 1.6rem; padding: 6px 0; margin: 0; background: #fff; border: 2px solid #d9cfb9; border-radius: 12px; line-height: 1.2; }
+  .emoji-grid { display: grid; grid-template-columns: repeat(8, 1fr); gap: 4px; margin-top: 10px; }
+  .emoji-grid button { margin: 0; padding: 6px 0; font-size: 1.4rem; background: #fff; border: 2px solid transparent; border-radius: 10px; line-height: 1.2; }
+  .emoji-grid button.on { border-color: var(--accent); background: #fff4e0; }
 
   .segment { display: flex; background: #e9dfca; border-radius: 12px; padding: 4px; gap: 4px; margin-top: 6px; }
   .segment button { margin: 0; padding: 10px; background: transparent; color: var(--ink); border-radius: 9px; font-weight: 700; }
@@ -187,6 +196,8 @@
   // ------------------------------------------------------------------ estado
   const LS_SESSION = 'bleff.session';
   const LS_NAME = 'bleff.name';
+  const LS_EMOJI = 'bleff.emoji';
+  const EMOJIS = ['🦊','🐻','🐼','🐨','🐯','🦁','🐮','🐷','🐸','🐵','🐔','🐧','🦉','🦄','🐝','🐙','🦀','🐬','🦋','🐢','🦜','🦖','🐳','🐶','🐱','🐭','🦓','🦒','🐘','🦩','🌵','🌻','🍄','🍕','🍩','🍦','🥑','🍓','🍉','🌮','🍋','🥐','⚽','🎸','🎲','🎯','🚀','🌈','⭐','🔥','💎','🎩','👑','🧉','🎃','🎁','🪐','🏆','🎺','🛸'];
   const S = {
     session: readJSON(LS_SESSION),
     state: null,
@@ -197,6 +208,8 @@
     draft: '',
     draftFor: null,
     customMode: false,
+    emoji: localStorage.getItem('bleff.emoji') || EMOJIS[Math.floor(Math.random() * EMOJIS.length)],
+    emojiOpen: false,
     homeMsg: '',
     view: 'home', // home | room
   };
@@ -207,6 +220,15 @@
   function saveSession(s) { S.session = s; if (s) localStorage.setItem(LS_SESSION, JSON.stringify(s)); else localStorage.removeItem(LS_SESSION); }
   function esc(s) { return String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); }
   function list(names) { return names.map(esc).join(', '); }
+  // Nombre como píldora con su emoji (buscado en la lista de jugadores del estado actual).
+  function pill(name) {
+    const p = S.state && S.state.players.find((x) => x.name === name);
+    return `<span class="pill">${p && p.emoji ? `<span class="em">${p.emoji}</span>` : ''}${esc(name)}</span>`;
+  }
+  function pills(names) { return names.map(pill).join(' '); }
+  function emojiGrid(current) {
+    return `<div class="emoji-grid">${EMOJIS.map((e) => `<button type="button" class="${e === current ? 'on' : ''}" data-act="setEmoji" data-emoji="${e}">${e}</button>`).join('')}</div>`;
+  }
   // Un código son 4 letras: limpia lo que venga del link o de un pegado («PNGW Entrá a jugar…» -> «PNGW»).
   function cleanCode(raw) { return String(raw || '').toUpperCase().replace(/[^A-Z]/g, '').slice(0, 4); }
 
@@ -289,7 +311,7 @@
       localStorage.setItem(LS_NAME, name);
       busy(el, true);
       try {
-        const d = await api('POST', '/api/rooms', { name });
+        const d = await api('POST', '/api/rooms', { name, emoji: S.emoji });
         saveSession({ code: d.code, token: d.token, name });
         S.homeMsg = ''; S.view = 'room'; connect();
       } catch (e) { toast(e.message); } finally { busy(el, false); }
@@ -302,12 +324,18 @@
       localStorage.setItem(LS_NAME, name);
       busy(el, true);
       try {
-        const d = await api('POST', `/api/rooms/${code}/join`, { name });
+        const d = await api('POST', `/api/rooms/${code}/join`, { name, emoji: S.emoji });
         saveSession({ code: d.code, token: d.token, name });
         S.homeMsg = ''; S.view = 'room'; connect();
       } catch (e) { toast(e.message); } finally { busy(el, false); }
     },
     showJoin() { S.homeMode = 'join'; render(); },
+    toggleEmoji() { S.emojiOpen = !S.emojiOpen; render(); },
+    setEmoji(el) {
+      const e = el.dataset.emoji;
+      S.emoji = e; localStorage.setItem(LS_EMOJI, e); S.emojiOpen = false;
+      if (S.state && S.view === 'room') { S.screenKey = null; act('emoji', { emoji: e }); } else render();
+    },
     showCreate() { S.homeMode = 'create'; render(); },
     async share() {
       const url = `${location.origin}/?sala=${S.state.code}`;
@@ -421,7 +449,11 @@
       <div class="card" data-enter="create">
         <h2>Crear una sala</h2>
         <label for="name">Tu nombre</label>
-        <input id="name" maxlength="20" autocomplete="off" value="${esc(name)}" placeholder="Cómo te ven los demás">
+        <div class="row">
+          <button type="button" class="emoji-btn" data-act="toggleEmoji" title="Elegir emoji">${S.emoji}</button>
+          <input id="name" maxlength="20" autocomplete="off" value="${esc(name)}" placeholder="Cómo te ven los demás">
+        </div>
+        ${S.emojiOpen ? emojiGrid(S.emoji) : '<p class="muted small" style="margin:6px 0 0">Tocá el emoji para elegir otro.</p>'}
         <button class="btn-primary" data-act="create">Crear sala</button>
         <button class="btn-ghost" data-act="showJoin">Ya tengo un código</button>
       </div>` : `
@@ -430,7 +462,11 @@
         <label for="jcode">Código de la sala</label>
         <input id="jcode" class="code" maxlength="4" autocomplete="off" autocapitalize="characters" value="${esc(prefill)}" placeholder="ABCD">
         <label for="jname">Tu nombre</label>
-        <input id="jname" maxlength="20" autocomplete="off" value="${esc(name)}" placeholder="Cómo te ven los demás">
+        <div class="row">
+          <button type="button" class="emoji-btn" data-act="toggleEmoji" title="Elegir emoji">${S.emoji}</button>
+          <input id="jname" maxlength="20" autocomplete="off" value="${esc(name)}" placeholder="Cómo te ven los demás">
+        </div>
+        ${S.emojiOpen ? emojiGrid(S.emoji) : '<p class="muted small" style="margin:6px 0 0">Tocá el emoji para elegir otro.</p>'}
         <button class="btn-primary" data-act="join">Entrar</button>
         <button class="btn-ghost" data-act="showCreate">Quiero crear una sala</button>
       </div>`}
@@ -465,6 +501,8 @@
     renderConn();
     renderGuide(st);
     renderPlayers(st);
+    document.body.dataset.phase = st.phase;
+    document.body.dataset.round = st.roundNumber;
 
     // El borrador de la definición pertenece a una ronda: al cambiar de palabra se vacía.
     const draftFor = st.round && st.round.word ? `${st.roundNumber}:${st.round.word}` : null;
@@ -488,7 +526,7 @@
     const parts = [st.phase, st.roundNumber];
     if (st.phase === 'choosing') parts.push(S.customMode ? 'custom' : 'list', (r.candidates || []).map((c) => c.w).join('|'));
     if (st.phase === 'writing') parts.push(r.mySubmission ? 'sent' : 'edit', st.me.participant, st.me.isHost);
-    if (st.phase === 'lobby') parts.push(st.me.isAdmin, st.players.length < 3);
+    if (st.phase === 'lobby') parts.push(st.me.isAdmin, st.players.length < 3, S.emojiOpen, st.me.emoji);
     if (st.phase === 'voting' || st.phase === 'reading' || st.phase === 'voted') parts.push(st.me.isHost, st.me.participant);
     parts.push(st.me.isAdmin);
     if (st.phase === 'results' || st.phase === 'finished') parts.push(st.me.isHost || st.me.isAdmin);
@@ -503,32 +541,32 @@
     const adminName = admin ? admin.name : 'quien administra';
     const host = r.hostName || '';
     const pend = (r.pending || []).filter((n) => n !== me.name);
-    const faltan = (verb) => pend.length ? `Esperá: falta${pend.length > 1 ? 'n' : ''} ${verb} ${list(pend)}.` : 'Esperá: ya están todos.';
+    const faltan = (verb) => pend.length ? `Esperá: falta${pend.length > 1 ? 'n' : ''} ${verb} ${pills(pend)}.` : 'Esperá: ya están todos.';
     switch (st.phase) {
       case 'lobby':
-        if (st.players.length < 3) return [me.isAdmin, me.isAdmin ? 'Compartí el link. Hacen falta al menos 3 jugadores.' : `Esperá: ${esc(adminName)} tiene que empezar el juego cuando estén todos.`];
-        return [me.isAdmin, me.isAdmin ? 'Te toca: empezá el juego cuando estén todos.' : `Esperá: ${esc(adminName)} tiene que empezar el juego.`];
+        if (st.players.length < 3) return [me.isAdmin, me.isAdmin ? 'Compartí el link. Hacen falta al menos 3 jugadores.' : `Esperá: ${pill(adminName)} tiene que empezar el juego cuando estén todos.`];
+        return [me.isAdmin, me.isAdmin ? 'Te toca: empezá el juego cuando estén todos.' : `Esperá: ${pill(adminName)} tiene que empezar el juego.`];
       case 'choosing':
-        return [me.isHost, me.isHost ? 'Te toca: elegí una palabra y leela en voz alta.' : `Esperá: ${esc(host)} tiene que elegir una palabra.`];
+        return [me.isHost, me.isHost ? 'Te toca: elegí una palabra y leela en voz alta.' : `Esperá: ${pill(host)} tiene que elegir una palabra.`];
       case 'writing':
-        if (me.isHost) return [false, pend.length ? `Esperá: falta${pend.length > 1 ? 'n' : ''} escribir ${list(pend)}. Mientras, leé la palabra en voz alta.` : 'Esperá: ya están todos.'];
+        if (me.isHost) return [false, pend.length ? `Esperá: falta${pend.length > 1 ? 'n' : ''} escribir ${pills(pend)}. Mientras, leé la palabra en voz alta.` : 'Esperá: ya están todos.'];
         if (!me.participant) return [false, 'Esperá: entrás en la próxima ronda.'];
         return r.mySubmission ? [false, faltan('escribir')] : [true, 'Te toca: inventá una definición que suene de diccionario.'];
       case 'reading':
-        return [me.isHost, me.isHost ? 'Te toca: leé las definiciones en voz alta y después abrí la votación.' : `Escuchá: ${esc(host)} está leyendo las definiciones.`];
+        return [me.isHost, me.isHost ? 'Te toca: leé las definiciones en voz alta y después abrí la votación.' : `Escuchá: ${pill(host)} está leyendo las definiciones.`];
       case 'voting':
         if (me.isHost) return [false, faltan('votar')];
         if (!me.participant) return [false, 'Esperá: entrás en la próxima ronda.'];
         return r.myVote ? [false, faltan('votar')] : [true, 'Te toca: votá la definición que creés verdadera.'];
       case 'voted':
-        return [me.isHost, me.isHost ? 'Te toca: mostrá los resultados cuando quieras.' : `Esperá: ${esc(host)} tiene que mostrar los resultados.`];
+        return [me.isHost, me.isHost ? 'Te toca: mostrá los resultados cuando quieras.' : `Esperá: ${pill(host)} tiene que mostrar los resultados.`];
       case 'results': {
         const last = st.roundNumber >= st.totalRounds;
         const can = me.isHost || me.isAdmin;
-        return [can, can ? (last ? 'Te toca: pasá al resultado final.' : 'Te toca: pasá a la siguiente ronda cuando estén listos.') : `Esperá: ${esc(host)} tiene que pasar a la ${last ? 'tabla final' : 'siguiente ronda'}.`];
+        return [can, can ? (last ? 'Te toca: pasá al resultado final.' : 'Te toca: pasá a la siguiente ronda cuando estén listos.') : `Esperá: ${pill(host)} tiene que pasar a la ${last ? 'tabla final' : 'siguiente ronda'}.`];
       }
       case 'finished':
-        return [me.isAdmin, me.isAdmin ? 'Fin del juego. Podés jugar otra vez.' : `Fin del juego. ${esc(adminName)} puede empezar otra partida.`];
+        return [me.isAdmin, me.isAdmin ? 'Fin del juego. Podés jugar otra vez.' : `Fin del juego. ${pill(adminName)} puede empezar otra partida.`];
     }
     return [false, ''];
   }
@@ -551,7 +589,7 @@
     if (!between) { el.innerHTML = ''; return; }
     el.innerHTML = st.players.map((p) => `<span class="chip">
         <span class="dot${p.online ? ' on' : ''}"></span>
-        ${esc(p.name)}${p.isAdmin ? ' <span title="Administra la sala">★</span>' : ''}
+        <span class="em">${p.emoji || ''}</span> ${esc(p.name)}${p.isAdmin ? ' <span title="Administra la sala">★</span>' : ''}
         <span class="score">${p.score}</span>
       </span>`).join('');
   }
@@ -559,8 +597,7 @@
   function wordCard(st, extra = '') {
     const r = st.round;
     return `<div class="card">
-      <div class="small muted">Ronda ${st.roundNumber} de ${st.totalRounds} · host: ${esc(r.hostName)}</div>
-      <div class="word" style="margin-top:6px">${esc(r.word)}<span class="wtype">${esc(r.type)}</span></div>
+      <div class="word">${esc(r.word)}<span class="wtype">${esc(r.type)}</span></div>
       ${extra}
     </div>`;
   }
@@ -581,6 +618,8 @@
           <h3>Jugadores <span class="muted">(${st.players.length})</span></h3>
           <ul class="list" id="lobby-list">${lobbyList(st)}</ul>
           ${few ? `<p class="muted small" style="margin-top:10px">Hacen falta al menos 3 jugadores.</p>` : ''}
+          <button class="btn-ghost btn-sm" data-act="toggleEmoji">${S.emojiOpen ? 'Listo' : 'Cambiar mi emoji'}</button>
+          ${S.emojiOpen ? emojiGrid(st.me.emoji) : ''}
         </div>
         ${st.me.isAdmin ? `
         <div class="card">
@@ -592,7 +631,7 @@
           <button class="btn-primary" data-act="start" ${few ? 'disabled' : ''}>Empezar a jugar</button>
         </div>` : `
         <div class="card dark center">
-          <p style="margin:0"><span class="spin"></span>Esperando a que ${esc(admin ? admin.name : 'alguien')} empiece el juego…</p>
+          <p style="margin:0"><span class="spin"></span>Esperando a que ${pill(admin ? admin.name : 'alguien')} empiece el juego…</p>
         </div>`}
         <div class="card dark">
           <details>
@@ -611,7 +650,7 @@
         return `
           <div class="card dark center">
             <div class="small muted">Ronda ${st.roundNumber} de ${st.totalRounds}</div>
-            <h2 style="margin-top:6px">Le toca a ${esc(r.hostName)}</h2>
+            <h2 style="margin-top:6px">Le toca a ${pill(r.hostName)}</h2>
             <p class="pulse" style="margin:0">Está eligiendo una palabra…</p>
           </div>
           `;
@@ -708,7 +747,7 @@
       return wordCard(st) + `
         <div class="card dark center">
           <h2>Escuchá</h2>
-          <p class="pulse" style="margin:0">${esc(r.hostName)} está leyendo las definiciones. Enseguida votás.</p>
+          <p class="pulse" style="margin:0">${pill(r.hostName)} está leyendo las definiciones. Enseguida votás.</p>
         </div>`;
     },
 
@@ -752,7 +791,7 @@
       return wordCard(st) + `
         <div class="card dark center">
           <h2>Votación cerrada</h2>
-          <p class="pulse" style="margin:0">${esc(r.hostName)} va a mostrar los resultados.</p>
+          <p class="pulse" style="margin:0">${pill(r.hostName)} va a mostrar los resultados.</p>
           ${st.me.isAdmin ? `<button class="btn-ghost btn-sm" style="margin-top:12px" data-act="reveal">Mostrarlos yo (si el host no puede)</button>` : ''}
         </div>`;
     },
@@ -768,8 +807,8 @@
         <div class="card">
           <h3>Así votaron</h3>
           ${r.options.map((o, i) => {
-            const names = o.voters.map(esc).join(', ');
-            const author = esc(o.authorName) + (o.mine ? ' (vos)' : '');
+            const names = pills(o.voters);
+            const author = pill(o.authorName) + (o.mine ? ' (vos)' : '');
             const who = o.isReal
               ? `<div class="line"><span class="badge">Definición verdadera</span></div>
                  <div class="line">${o.voters.length ? `<b>Acertaron:</b> ${names} <span class="pts">+1 cada uno</span>` : 'Nadie la acertó.'}</div>`
@@ -785,7 +824,7 @@
         <div class="card">
           <h3>Tabla de posiciones</h3>
           <ul class="list">${scoreList(st, r.delta)}</ul>
-          ${st.me.isHost || st.me.isAdmin ? `<button class="btn-primary" data-act="next">${last ? 'Ver el resultado final' : 'Siguiente ronda'}</button>` : `<p class="muted small center" style="margin-top:10px">${esc(r.hostName)} pasa a la siguiente ronda.</p>`}
+          ${st.me.isHost || st.me.isAdmin ? `<button class="btn-primary" data-act="next">${last ? 'Ver el resultado final' : 'Siguiente ronda'}</button>` : `<p class="muted small center" style="margin-top:10px">${pill(r.hostName)} pasa a la siguiente ronda.</p>`}
         </div>`;
     },
 
@@ -797,11 +836,11 @@
         <div class="card">
           <h1 class="center">Fin del juego</h1>
           <div class="podium">
-            ${podiumOrder.map((p) => `<div class="p"><div class="bar">${sorted.indexOf(p) + 1}º</div><div class="nm">${esc(p.name)}</div><div class="muted small">${p.score} pts</div></div>`).join('')}
+            ${podiumOrder.map((p) => `<div class="p"><div class="bar">${sorted.indexOf(p) + 1}º</div><div style="font-size:1.8rem;margin-top:6px">${p.emoji || ''}</div><div class="nm">${esc(p.name)}</div><div class="muted small">${p.score} pts</div></div>`).join('')}
           </div>
           <ul class="list">${scoreList(st)}</ul>
         </div>
-        ${st.history.length ? `<div class="card dark"><h3>Palabras de hoy</h3><p class="small" style="margin:0">${st.history.map((h) => `<i>${esc(h.word)}</i> (${esc(h.hostName)})`).join(' · ')}</p></div>` : ''}
+        ${st.history.length ? `<div class="card dark"><h3>Palabras de hoy</h3><p class="small" style="margin:0">${st.history.map((h) => `<i>${esc(h.word)}</i> (${pill(h.hostName)})`).join(' · ')}</p></div>` : ''}
         ${st.me.isAdmin ? `
           <button class="btn-primary" data-act="start">Jugar otra vez</button>
           <button class="btn-ghost" data-act="toLobby">Volver a la sala</button>` : `
@@ -813,7 +852,7 @@
     return st.players.map((p) => `
       <li>
         <span class="dot${p.online ? ' on' : ''}"></span>
-        <span class="name">${esc(p.name)}${p.isAdmin ? ' ★' : ''}</span>
+        <span class="name">${pill(p.name)}${p.isAdmin ? ' ★' : ''}</span>
         ${p.online ? '' : '<span class="muted small">desconectado</span>'}
         ${st.me.isAdmin && p.id !== st.me.id ? `<button class="btn-danger btn-sm" data-act="kick" data-id="${p.id}" data-name="${esc(p.name)}">Sacar</button>` : ''}
       </li>`).join('');
@@ -824,7 +863,7 @@
     return sorted.map((p, i) => `
       <li>
         <span class="muted">${i + 1}º</span>
-        <span class="name">${esc(p.name)}${p.isHost ? ' <span class="muted small">(host)</span>' : ''}</span>
+        <span class="name">${pill(p.name)}${p.isHost ? ' <span class="muted small">(host)</span>' : ''}</span>
         ${delta && delta[p.id] ? `<span style="color:var(--ok);font-weight:800">+${delta[p.id]}</span>` : ''}
         <b>${p.score}</b>
       </li>`).join('');
@@ -832,7 +871,7 @@
 
   function pendingText(r, verb = 'escribir') {
     if (!r.pending || r.pending.length === 0) return 'Ya están todos. Un momento…';
-    return `Falta${r.pending.length > 1 ? 'n' : ''} ${verb}: ${list(r.pending)}`;
+    return `Falta${r.pending.length > 1 ? 'n' : ''} ${verb}: ${pills(r.pending)}`;
   }
 
   function afterRender(st) {
@@ -846,7 +885,7 @@
   function patch(st) {
     const r = st.round;
     const pend = $app.querySelector('#pending');
-    if (pend && r) pend.textContent = pendingText(r, st.phase === 'voting' ? 'votar' : 'escribir');
+    if (pend && r) pend.innerHTML = pendingText(r, st.phase === 'voting' ? 'votar' : 'escribir');
     if (st.phase === 'lobby') {
       const l = $app.querySelector('#lobby-list'); if (l) l.innerHTML = lobbyList(st);
       const rc = $app.querySelector('#rounds-count'); if (rc) rc.textContent = st.players.length * st.settings.cycles;

@@ -4,7 +4,9 @@ Juego de definiciones inventadas para jugar en familia, cada uno desde su celula
 
 ## Cómo se juega
 
-1. Alguien crea una sala y comparte el link (o el código de 4 letras).
+1. Alguien crea una sala y comparte el link (o el código de 4 letras). Cada jugador entra con
+   su nombre y un emoji (se le asigna uno al azar y puede elegir otro, también desde la sala);
+   en todas las pantallas aparece como una píldora «emoji + nombre».
 2. En cada ronda un jugador es el **host**: elige una palabra rara pero real y la lee en voz
    alta. El juego le ofrece tres con su definición, o puede escribir la suya: el servidor la
    busca en un diccionario local de 77.877 palabras y le propone las definiciones.
