@@ -141,6 +141,14 @@
   .counter { text-align: right; font-size: .8rem; color: var(--muted); margin-top: 4px; }
   .pending { font-size: .9rem; color: var(--muted); margin-top: 10px; }
 
+  .guide {
+    display: flex; align-items: flex-start; gap: 10px; border-radius: 14px; padding: 12px 14px; margin-bottom: 14px;
+    background: var(--bg2); border: 1px solid rgba(255,255,255,.12); color: #fff; line-height: 1.35;
+  }
+  .guide .tag { flex: none; font-size: .72rem; text-transform: uppercase; letter-spacing: .08em; font-weight: 900;
+    padding: 3px 8px; border-radius: 999px; background: rgba(255,255,255,.14); margin-top: 1px; }
+  .guide.turn { background: var(--accent); color: var(--accent-ink); border-color: transparent; font-weight: 700; }
+  .guide.turn .tag { background: rgba(0,0,0,.18); }
   .banner { background: var(--bad); color: #fff; text-align: center; padding: 8px; border-radius: 10px; margin-bottom: 12px; font-weight: 700; font-size: .9rem; }
   .toast {
     position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); background: #111; color: #fff;
@@ -187,6 +195,7 @@
     errors: 0,
     screenKey: null,
     draft: '',
+    draftFor: null,
     customMode: false,
     homeMsg: '',
     view: 'home', // home | room
@@ -446,6 +455,7 @@
           <span id="conn" class="dot${S.connected ? ' on' : ''}" title="Conexión"></span>
         </header>
         <div id="offline" class="banner" style="display:${S.connected ? 'none' : ''}"><span class="spin"></span>Reconectando…</div>
+        <div id="guide" class="guide"></div>
         <div id="players" class="players"></div>
         <div id="room"></div>
         <div class="footer-actions">
@@ -453,7 +463,12 @@
         </div>`;
     }
     renderConn();
+    renderGuide(st);
     renderPlayers(st);
+
+    // El borrador de la definición pertenece a una ronda: al cambiar de palabra se vacía.
+    const draftFor = st.round && st.round.word ? `${st.roundNumber}:${st.round.word}` : null;
+    if (draftFor !== S.draftFor) { S.draftFor = draftFor; S.draft = ''; }
 
     const key = screenKey(st);
     const main = $app.querySelector('#room');
@@ -478,6 +493,53 @@
     parts.push(st.me.isAdmin);
     if (st.phase === 'results' || st.phase === 'finished') parts.push(st.me.isHost || st.me.isAdmin);
     return parts.join('/');
+  }
+
+  // Qué hacer ahora, o a quién se espera, según fase y rol.
+  function guideFor(st) {
+    const r = st.round || {};
+    const me = st.me;
+    const admin = st.players.find((p) => p.isAdmin);
+    const adminName = admin ? admin.name : 'quien administra';
+    const host = r.hostName || '';
+    const pend = (r.pending || []).filter((n) => n !== me.name);
+    const faltan = (verb) => pend.length ? `Esperá: falta${pend.length > 1 ? 'n' : ''} ${verb} ${list(pend)}.` : 'Esperá: ya están todos.';
+    switch (st.phase) {
+      case 'lobby':
+        if (st.players.length < 3) return [me.isAdmin, me.isAdmin ? 'Compartí el link. Hacen falta al menos 3 jugadores.' : `Esperá: ${esc(adminName)} tiene que empezar el juego cuando estén todos.`];
+        return [me.isAdmin, me.isAdmin ? 'Te toca: empezá el juego cuando estén todos.' : `Esperá: ${esc(adminName)} tiene que empezar el juego.`];
+      case 'choosing':
+        return [me.isHost, me.isHost ? 'Te toca: elegí una palabra y leela en voz alta.' : `Esperá: ${esc(host)} tiene que elegir una palabra.`];
+      case 'writing':
+        if (me.isHost) return [false, pend.length ? `Esperá: falta${pend.length > 1 ? 'n' : ''} escribir ${list(pend)}. Mientras, leé la palabra en voz alta.` : 'Esperá: ya están todos.'];
+        if (!me.participant) return [false, 'Esperá: entrás en la próxima ronda.'];
+        return r.mySubmission ? [false, faltan('escribir')] : [true, 'Te toca: inventá una definición que suene de diccionario.'];
+      case 'reading':
+        return [me.isHost, me.isHost ? 'Te toca: leé las definiciones en voz alta y después abrí la votación.' : `Escuchá: ${esc(host)} está leyendo las definiciones.`];
+      case 'voting':
+        if (me.isHost) return [false, faltan('votar')];
+        if (!me.participant) return [false, 'Esperá: entrás en la próxima ronda.'];
+        return r.myVote ? [false, faltan('votar')] : [true, 'Te toca: votá la definición que creés verdadera.'];
+      case 'voted':
+        return [me.isHost, me.isHost ? 'Te toca: mostrá los resultados cuando quieras.' : `Esperá: ${esc(host)} tiene que mostrar los resultados.`];
+      case 'results': {
+        const last = st.roundNumber >= st.totalRounds;
+        const can = me.isHost || me.isAdmin;
+        return [can, can ? (last ? 'Te toca: pasá al resultado final.' : 'Te toca: pasá a la siguiente ronda cuando estén listos.') : `Esperá: ${esc(host)} tiene que pasar a la ${last ? 'tabla final' : 'siguiente ronda'}.`];
+      }
+      case 'finished':
+        return [me.isAdmin, me.isAdmin ? 'Fin del juego. Podés jugar otra vez.' : `Fin del juego. ${esc(adminName)} puede empezar otra partida.`];
+    }
+    return [false, ''];
+  }
+
+  function renderGuide(st) {
+    const el = $app.querySelector('#guide');
+    const [turn, text] = guideFor(st);
+    const tag = turn ? 'Te toca' : /^Escuchá/.test(text) ? 'Escuchá' : st.phase === 'finished' ? 'Fin' : 'Esperá';
+    el.className = 'guide' + (turn ? ' turn' : '');
+    const body = text.replace(/^(Te toca|Esperá|Escuchá): |^Fin del juego\. /, '');
+    el.innerHTML = `<span class="tag">${tag}</span><span>${body.charAt(0).toUpperCase() + body.slice(1)}</span>`;
   }
 
   // La tira de jugadores con puntajes solo se muestra entre rondas (sala de espera, resultados y final).
