@@ -9,7 +9,7 @@ if (customElements.get('fig-seal')) return;
 const T=6.28318;
 /* the metal of each palette: shadow, light, tint. The palette is the nearest data-palette attribute. */
 const hex=h=>[1,3,5].map(i=>parseInt(h.slice(i,i+2),16)/255);
-const METAL={billete:['#bd8f45','#fff4c9',[1.08,.9,.8]],sobremesa:['#68747c','#eef4f2',[1,1,1]],kiosco:['#7e8791','#ffffff',[.9,1,1.05]],pileta:['#5a86ad','#e9fbff',[.8,1,1.1]]};
+const METAL={billete:['#bd8f45','#fff4c9',[1.08,.9,.8]],sobremesa:['#68747c','#eef4f2',[1,1,1]],kiosco:['#7e8791','#ffffff',[.9,1,1.05]],pileta:['#5a86ad','#e9fbff',[.8,1,1.1]],truco:['#a5674a','#ffe6d6',[1.1,.92,.92]]};
 const palette=el=>{const p=el.closest('[data-palette]');return METAL[p&&p.dataset.palette]||METAL.billete};
 const poly=(c,a)=>{c.beginPath();a.forEach((q,i)=>i?c.lineTo(...q):c.moveTo(...q));c.closePath()};
 const hole=(c,f)=>{c.save();c.globalCompositeOperation='destination-out';f();c.restore()};
@@ -26,6 +26,9 @@ nose(c){c.beginPath();c.moveTo(-34,-16);c.bezierCurveTo(-32,-40,0,-42,6,-20);c.l
 mate(c){c.lineWidth=5;c.lineCap='round';c.beginPath();c.moveTo(4,-14);c.lineTo(17,-37);c.lineTo(27,-39);c.stroke();c.beginPath();c.moveTo(-18,-14);c.bezierCurveTo(-36,8,-26,36,0,36);c.bezierCurveTo(26,36,36,8,18,-14);c.fill();c.beginPath();c.roundRect(-22,-21,44,9,4);c.fill();hole(c,()=>{c.fillRect(-21,-11,42,2.6);c.lineWidth=3.4;c.beginPath();c.arc(-1,10,18,2.3,3.5);c.stroke()})},
 gracias(c){c.rotate(-.12);word(c,'¡Gracias!',19)},
 chute(c){c.beginPath();c.moveTo(-34,-6);c.bezierCurveTo(-32,-46,32,-46,34,-6);c.quadraticCurveTo(26,-13,17,-6);c.quadraticCurveTo(9,-13,0,-6);c.quadraticCurveTo(-9,-13,-17,-6);c.quadraticCurveTo(-26,-13,-34,-6);c.fill();c.lineWidth=2;[-33,-16,16,33].forEach(x=>{c.beginPath();c.moveTo(x,-7);c.lineTo(0,20);c.stroke()});dot(c,0,20,5);c.beginPath();c.roundRect(-5,24,10,14,4);c.fill()},
+face(c){dot(c,0,0,35);hole(c,()=>{dot(c,-13,-7,5);dot(c,13,-7,5);c.lineWidth=5;c.lineCap='round';c.beginPath();c.arc(0,3,17,.35,2.79);c.stroke()})},
+impostor(c){dot(c,0,0,35);hole(c,()=>{c.beginPath();c.moveTo(-40,-19);c.quadraticCurveTo(-18,-22,0,-15);c.quadraticCurveTo(18,-22,40,-19);c.bezierCurveTo(38,4,12,10,0,-1);c.bezierCurveTo(-12,10,-38,4,-40,-19);c.fill();c.lineWidth=5;c.lineCap='round';c.beginPath();c.moveTo(-12,19);c.quadraticCurveTo(6,24,15,12);c.stroke()});
+ [-1,1].forEach(s=>{c.beginPath();c.ellipse(s*15,-9,8,4.6,s*.2,0,T);c.fill()})},
 target(c){dot(c,0,0,34);hole(c,()=>dot(c,0,0,25.5));dot(c,0,0,17.5);hole(c,()=>dot(c,0,0,9));dot(c,0,0,4)},
 };
 const scal=(c,R)=>{c.beginPath();for(let i=0;i<=240;i++){const a=i/240*T,r=R*(.925+.075*Math.pow(Math.abs(Math.cos(a*5)),.7));c[i?'lineTo':'moveTo'](Math.cos(a)*r,Math.sin(a)*r)}c.closePath()};

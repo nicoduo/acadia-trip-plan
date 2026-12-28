@@ -1,0 +1,506 @@
+<!DOCTYPE html>
+<html lang="es" data-palette="truco">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0f5c45">
+<title>El Impostor</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@75..100,400..800&family=Sansita+Swashed:wght@700;900&display=swap">
+<link rel="stylesheet" href="/estilo/figurita.css">
+<script src="/estilo/figurita.js" defer></script>
+<style>
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; background: var(--field); color: var(--on); font: 17px/1.45 var(--text); }
+  body { min-height: 100dvh; padding: env(safe-area-inset-top) 0 env(safe-area-inset-bottom); }
+  main { max-width: 520px; margin: 0 auto; padding: 18px 18px 48px; }
+  h1 { font: 900 40px/1 var(--title); margin: 14px 0 8px; overflow-wrap: anywhere; text-wrap: balance; }
+  h2 { font: 900 25px/1.1 var(--title); margin: 0 0 8px; overflow-wrap: anywhere; }
+  p { margin: 8px 0; }
+  .soft { color: var(--soft); }
+  .small { font-size: 15px; }
+  .top { display: flex; justify-content: space-between; align-items: center; gap: 12px; min-height: 44px; font-size: 15px; font-weight: 600; }
+  .hero { width: min(290px, 76%); margin: 6px auto 4px; }
+  .card { background: var(--paper); color: var(--ink); --soft: var(--soft-ink); border-radius: 32px; padding: 22px 20px; margin: 16px 0; }
+  button { appearance: none; font: inherit; font-weight: 800; color: #fff; cursor: pointer; width: 100%; min-height: 60px; padding: 12px 24px; margin-top: 14px; --cut: var(--cut-ink); }
+  button.primary { --cut: var(--cut-pop); color: var(--on-pop); }
+  button.text { background: none; border: 0; color: inherit; min-height: 48px; padding: 8px 6px; font-weight: 700; text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 4px; }
+  button.text.in { width: auto; min-height: 44px; margin: 0; font-size: 15px; flex: none; }
+  button:disabled { opacity: .5; cursor: default; }
+  :is(button.text, a, .secret, .opt, .pick):focus-visible { outline: 3px solid currentColor; outline-offset: 3px; border-radius: 24px; }
+  label { display: block; font-weight: 700; margin-top: 14px; }
+  input, select { width: 100%; font: inherit; padding: 13px 20px; border-radius: 999px; border: 2px solid var(--ink); background: #fff; color: var(--ink); margin-top: 6px; min-width: 0; }
+  select { appearance: none; padding-right: 44px; background: #fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='10'%3E%3Cpath d='M2 2l6 6 6-6' fill='none' stroke='%2305291f' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") no-repeat right 20px center; }
+  input:focus, select:focus { outline: 3px solid var(--pop); outline-offset: 1px; }
+  input::placeholder { color: color-mix(in srgb, var(--ink) 70%, #fff); opacity: 1; }
+  input.code { text-transform: uppercase; letter-spacing: .12em; font: 900 32px/1.1 var(--title); text-align: center; }
+  .codebox { font: 900 72px/1 var(--title); letter-spacing: .04em; text-align: center; padding: 6px 0; }
+  .center { text-align: center; }
+  ul { list-style: none; padding: 0; margin: 4px 0 0; }
+  li { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 46px; padding: 5px 0; font-weight: 600; }
+  li + li { border-top: 1.5px solid color-mix(in srgb, var(--ink) 16%, transparent); }
+  li > :first-child { min-width: 0; overflow-wrap: anywhere; }
+  .tags { display: flex; gap: 6px; align-items: center; justify-content: flex-end; flex: none; }
+  .tag { font-size: 14px; font-weight: 700; padding: 4px 12px; border-radius: 999px; background: var(--tint); color: var(--ink); white-space: nowrap; }
+  .tag.ink { background: var(--ink); color: var(--paper); }
+  .banner { border-radius: 24px; padding: 13px 18px; margin: 14px 0; font-size: 16px; background: var(--ink); color: #fff; }
+  .banner button.text { width: auto; padding: 4px 0; margin: 0; }
+
+  /* options in the lobby */
+  .set + .set { border-top: 1.5px solid color-mix(in srgb, var(--ink) 16%, transparent); margin-top: 14px; padding-top: 14px; }
+  .set b { display: block; }
+  .opts { display: flex; gap: 8px; margin-top: 8px; }
+  .opt { flex: 1; min-height: 48px; padding: 6px 10px; margin: 0; border: 0; border-radius: 999px; background: var(--tint); color: var(--ink); font-weight: 700; }
+  .opt[aria-pressed=true] { background: var(--pop); color: var(--on-pop); font-weight: 800; }
+
+  /* the secret, under foil */
+  .secret { position: relative; padding: 34px 28px 38px; text-align: center; min-height: 230px; cursor: pointer; user-select: none; -webkit-user-select: none; display: grid; align-content: center; color: var(--ink); margin: 14px 0; }
+  .secret.mini { min-height: 150px; padding: 24px 24px 28px; }
+  .secret .in { position: relative; visibility: hidden; }
+  .secret.on .in { visibility: visible; }
+  .secret .big { font: 900 42px/1.05 var(--title); margin: 4px 0; overflow-wrap: anywhere; }
+  .secret.mini .big { font-size: 32px; }
+  .secret .label { font-weight: 700; font-size: 16px; }
+  .secret .cover { position: absolute; inset: 0; display: grid; place-items: center; }
+  .secret .cover span { background: var(--ink); color: #fff; font-weight: 700; border-radius: 999px; padding: 10px 20px; }
+  .secret.on .cover { display: none; }
+
+  .turn { font: 900 52px/1 var(--title); margin: 4px 0 8px; overflow-wrap: anywhere; }
+  .turn.long { font-size: 38px; }
+  .now { font-weight: 800; }
+  .past { color: var(--soft); font-weight: 400; }
+  .pick { display: flex; justify-content: space-between; align-items: center; text-align: left; min-height: 56px; margin-top: 8px; padding: 8px 20px; border: 0; border-radius: 999px; background: var(--tint); color: var(--ink); font-weight: 700; overflow-wrap: anywhere; }
+  .pick[aria-pressed=true] { background: var(--pop); color: var(--on-pop); }
+  .word { font: 900 38px/1.05 var(--title); overflow-wrap: anywhere; }
+  .wordset + .wordset { margin-top: 18px; }
+
+  dialog { border: 0; border-radius: 36px; background: var(--paper); color: var(--ink); --soft: var(--soft-ink); padding: 26px 22px; width: min(480px, calc(100vw - 32px)); max-height: 86dvh; overflow-y: auto; }
+  dialog::backdrop { background: rgb(5 41 31 / .72); }
+  dialog ol { padding-left: 22px; margin: 10px 0; } dialog li { display: list-item; min-height: 0; border: 0 !important; font-weight: 400; padding: 5px 0; }
+  a { color: inherit; text-underline-offset: 4px; }
+  .footer { margin-top: 28px; display: flex; flex-wrap: wrap; justify-content: center; gap: 0 8px; font-size: 15px; }
+  .footer a { padding: 11px 5px; }
+  .toast { position: fixed; left: 50%; bottom: calc(28px + env(safe-area-inset-bottom)); transform: translateX(-50%); background: var(--ink); color: #fff; width: max-content; max-width: 90vw; padding: 12px 22px; border-radius: 28px; font-size: 16px; font-weight: 600; opacity: 0; transition: opacity .2s; pointer-events: none; z-index: 2; }
+  .toast.show { opacity: 1; }
+</style>
+</head>
+<body>
+<main id="app"></main>
+<div class="toast" id="toast" role="status"></div>
+<dialog id="rules" aria-labelledby="rulesTitle">
+  <h2 id="rulesTitle" tabindex="-1" autofocus style="outline:0">Cómo se juega</h2>
+  <ol>
+    <li>Cada uno entra desde su celular. Todos reciben la misma palabra, menos el impostor, que solo ve que es el impostor.</li>
+    <li>Hay dos vueltas. En tu turno decís en voz alta una palabra relacionada con la secreta. Ni tan obvia que se la regales al impostor, ni tan rara que sospechen de vos.</li>
+    <li>El impostor escucha a los demás y disimula.</li>
+    <li>Discuten y votan en secreto, cada uno desde su celular. Queda descubierto el más votado. Si hay empate en ese lugar, nadie de los empatados queda descubierto.</li>
+    <li>Si lo descubren, cada uno de los demás suma 1 punto. Si se escapa, el impostor suma 2.</li>
+  </ol>
+  <p><b>Con 2 o 3 impostores</b> cada uno vota a esa cantidad de personas y los puntos se cuentan por cada impostor. Los impostores no saben quiénes son los otros.</p>
+  <p><b>Con palabras propias</b> cada uno escribe 3 antes de cada ronda y se sortea una. Nunca sale una palabra escrita por el impostor, salvo que no haya otra.</p>
+  <button class="cut" data-action="close-rules">Entendido</button>
+</dialog>
+
+<script>
+(() => {
+  'use strict';
+  const CATEGORIES = /*CATEGORIES*/[];
+  const POLL_MS = 1500;
+  const app = document.getElementById('app');
+  const rules = document.getElementById('rules');
+
+  let code = null, token = null, game = null, missing = false, offline = false;
+  let shown = false;     // the secret is uncovered right now
+  let peeked = false;    // it was uncovered at least once this round
+  let picks = [], editVote = false, editWords = false, busy = false, timer = null;
+
+  const store = {
+    get: k => { try { return localStorage.getItem(k); } catch { return null; } },
+    set: (k, v) => { try { v == null ? localStorage.removeItem(k) : localStorage.setItem(k, v); } catch {} },
+  };
+  const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
+  const list = names => names.length < 2 ? names.join('') : `${names.slice(0, -1).join(', ')} y ${names.at(-1)}`;
+  const player = id => game.players.find(p => p.id === id);
+  const nameOf = id => player(id)?.name ?? game.result?.names[id] ?? '';
+  const isMe = id => game.me?.id === id;
+
+  function toast(msg) {
+    const t = document.getElementById('toast');
+    t.textContent = msg; t.classList.add('show');
+    clearTimeout(toast.t); toast.t = setTimeout(() => t.classList.remove('show'), 2600);
+  }
+
+  // ---------- server ----------
+  async function api(method, path, body) {
+    let res;
+    try {
+      res = await fetch('/api/impostor' + path, {
+        method, cache: 'no-store',
+        headers: { ...(body && { 'Content-Type': 'application/json' }), ...(token && { Authorization: `Bearer ${token}` }) },
+        body: body && JSON.stringify(body),
+      });
+    } catch { throw new Error('No hay conexión, probá de nuevo'); }
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw Object.assign(new Error(data.error || 'Error del servidor'), { status: res.status });
+    return data;
+  }
+
+  function receive(next) {
+    if (game && next.code === game.code && next.rev < game.rev) return; // an older answer arrived late
+    if (token && !next.me) { token = null; store.set(`impostor:${code}`, null); toast('Ya no estás en la sala'); }
+    if (!game || next.phase !== game.phase || next.number !== game.number) {
+      shown = false; picks = []; editVote = editWords = false;
+      if (next.phase === 'reveal') peeked = false;
+      if (game) scrollTo(0, 0);
+    }
+    game = next;
+  }
+
+  async function refresh() {
+    const asked = code;
+    if (!asked) return;
+    try {
+      const { view } = await api('GET', `/${asked}`);
+      if (code !== asked) return;
+      offline = false; receive(view);
+    } catch (e) {
+      if (code !== asked) return;
+      if (e.status === 404) { missing = true; game = null; } else offline = true;
+    }
+    render();
+  }
+
+  async function act(action, body = {}) {
+    if (busy) return;
+    busy = true;
+    try {
+      const { view } = await api('POST', `/${code}/${action}`, body);
+      if (action === 'leave') { store.set(`impostor:${code}`, null); token = null; return go('/impostor'); }
+      receive(view); render();
+      return true;
+    } catch (e) {
+      toast(e.message);
+      if (e.status) refresh();
+    } finally { busy = false; }
+  }
+
+  // ---------- drawing ----------
+  // Polling must not wipe what someone is typing or restart the foil. While the
+  // screen stays the same, only its live() blocks are replaced, when they change.
+  let screen = null, blocks = {};
+  const live = (id, html) => { blocks[id] = html; return `<div data-live="${id}">${html}</div>`; };
+
+  function draw(id, build) {
+    const before = blocks;
+    blocks = {};
+    const html = build();
+    if (id === screen && Object.keys(before).join() === Object.keys(blocks).join()) {
+      for (const [k, v] of Object.entries(blocks)) if (v !== before[k]) app.querySelector(`[data-live="${k}"]`).innerHTML = v;
+    } else app.innerHTML = html;
+    screen = id;
+  }
+
+  const footer = () => `<div class="footer"><a href="#" data-action="rules">Cómo se juega</a><a href="/">Todos los juegos</a>${game?.me ? `<a href="#" data-action="leave">Salir de la sala</a>` : ''}</div>`;
+
+  const frame = (title, inner) => `
+    <div class="top"><span>El Impostor</span>${live('top', `Sala ${esc(code)}${game.number && game.phase !== 'lobby' ? ` · Ronda ${game.number + (game.phase === 'words' ? 1 : 0)}` : ''}`)}</div>
+    ${live('alert', alerts())}
+    <h1>${title}</h1>${inner}${footer()}`;
+
+  const alerts = () => (offline ? '<div class="banner">Sin conexión. Reintentando…</div>' : '')
+    + (game.notice ? `<div class="banner">${esc(game.notice)}</div>` : '')
+    + (game.hostAway ? `<div class="banner">${esc(game.hostAway)} organiza y no está en la página. <button class="text" data-action="takeover">Organizar yo</button></div>` : '');
+
+  function render() {
+    if (!code) return draw('home', homeView);
+    if (missing) return draw('missing', missingView);
+    if (!game) return draw('loading', () => '<p class="center" style="padding:60px 0">Cargando…</p>');
+    const me = game.me;
+    if (!me) return draw('join', joinView);
+    const host = me.isHost ? 'host' : '';
+    if (game.phase === 'lobby') return draw('lobby' + host, lobbyView);
+    if (game.phase === 'words') return me.ready && !editWords ? draw('wordsdone' + host, wordsDoneView) : draw('words' + game.settings.category, wordsView);
+    if (game.phase === 'result') return draw('result' + host + game.number, resultView);
+    if (!me.role) return draw('watch', watchView);
+    if (game.phase === 'reveal') return draw('reveal' + game.number, revealView);
+    if (game.phase === 'clues') return draw('clues' + game.number, cluesView);
+    return draw('vote' + game.number, voteView);
+  }
+
+  // ---------- screens ----------
+  function homeView() {
+    return `
+      <fig-seal class="hero" a="face" b="impostor"></fig-seal>
+      <h1>El Impostor</h1>
+      <p>Todos reciben la misma palabra, menos uno. Den pistas, escuchen bien y descubran quién está improvisando.</p>
+      <form class="card" data-form="create">
+        <h2>Crear una sala</h2>
+        <label>Tu nombre<input name="name" maxlength="20" autocomplete="given-name" required></label>
+        <button class="cut primary">Crear sala</button>
+      </form>
+      <form class="card" data-form="code">
+        <h2>Entrar a una sala</h2>
+        <label>Código<input class="code" name="code" maxlength="4" minlength="4" autocomplete="off" autocapitalize="characters" spellcheck="false" required></label>
+        <button class="cut">Entrar</button>
+      </form>${footer()}`;
+  }
+
+  const missingView = () => `<h1>No encontramos la sala</h1><div class="card"><p>No hay ninguna sala con el código <b>${esc(code)}</b>. Puede estar mal escrito o haber vencido.</p><button class="cut" data-action="home">Volver al inicio</button></div>`;
+
+  function joinView() {
+    const started = game.phase !== 'lobby' && game.phase !== 'words';
+    return frame('Sumate a la sala', `
+      <form class="card" data-form="join">
+        <label style="margin-top:0">Tu nombre<input name="name" maxlength="20" autocomplete="given-name" required></label>
+        <button class="cut primary">Entrar</button>
+      </form>
+      ${live('who', `<p>${started ? 'Hay una ronda en juego. Entrás en la próxima. ' : ''}${game.players.length ? `Ya están ${esc(list(game.players.map(p => p.name)))}.` : ''}</p>`)}`);
+  }
+
+  function scoreboard(title, kick) {
+    const scored = game.number > 0;
+    const ps = scored ? [...game.players].sort((a, b) => b.score - a.score) : game.players;
+    return `<h2>${title}</h2><ul>${ps.map(p => `<li><span>${esc(p.name)}${isMe(p.id) ? ' <span class="soft">(vos)</span>' : ''}</span>
+      <span class="tags">${p.host ? '<span class="tag">Organiza</span>' : ''}${scored ? `<span class="tag ink">${plural(p.score, 'punto', 'puntos')}</span>` : ''}
+      ${kick && !isMe(p.id) ? `<button class="text in" data-action="kick" data-id="${p.id}" aria-label="Sacar a ${esc(p.name)}">Sacar</button>` : ''}</span></li>`).join('')}</ul>`;
+  }
+
+  function settingsBlock() {
+    const s = game.settings, host = game.me.isHost;
+    if (!host) return `<h2>Opciones</h2><ul>
+      <li><span>Impostores</span><span class="tag">${s.impostors}</span></li>
+      <li><span>Mostrar la categoría</span><span class="tag">${s.category ? 'Sí' : 'No'}</span></li>
+      <li><span>Palabras</span><span class="tag">${s.ownWords ? 'Las nuestras' : 'Del juego'}</span></li></ul>`;
+    const row = (key, title, help, options) => `<div class="set"><b>${title}</b>${help ? `<span class="small soft">${help}</span>` : ''}
+      <div class="opts" role="group" aria-label="${title}">${options.map(([v, label]) => `<button class="opt" data-action="set" data-key="${key}" data-value="${v}" aria-pressed="${s[key] === v}">${label}</button>`).join('')}</div></div>`;
+    return `<h2>Opciones</h2>
+      ${row('impostors', 'Cantidad de impostores', s.impostors > 1 ? `Hacen falta ${game.min} jugadores o más.` : '', [[1, '1'], [2, '2'], [3, '3']])}
+      ${row('category', 'Mostrar la categoría', 'El impostor también la ve.', [[false, 'No'], [true, 'Sí']])}
+      ${row('ownWords', 'Palabras', 'Con las propias, cada uno escribe 3 antes de cada ronda.', [[false, 'Del juego'], [true, 'Las nuestras']])}`;
+  }
+
+  function startButton(label) {
+    const lack = game.min - game.players.length;
+    return `<button class="cut primary" data-action="start" ${lack > 0 ? 'disabled' : ''}>${lack > 0 ? `Falta${lack > 1 ? 'n' : ''} ${plural(lack, 'jugador', 'jugadores')}` : label}</button>`;
+  }
+
+  function lobbyView() {
+    const host = game.me.isHost;
+    return frame(game.number ? 'De vuelta en la sala' : 'Sala de espera', `
+      <div class="card center"><b>Código para entrar</b><div class="codebox">${esc(code)}</div><button class="cut" data-action="share">Compartir link</button></div>
+      <div class="card">${live('players', scoreboard(`Jugadores (${game.players.length})`, host))}</div>
+      <div class="card">${live('settings', settingsBlock())}</div>
+      ${live('go', host ? startButton('Empezar') + (game.number ? '<button class="text" data-action="reset">Volver los puntos a cero</button>' : '')
+        : `<p class="center">Esperando a que ${esc(game.players.find(p => p.host).name)} empiece.</p>`)}`);
+  }
+
+  function wordsView() {
+    const cats = game.settings.category, mine = game.me.words;
+    return frame('Escribí 3 palabras', `
+      <p>Se sortea una entre las de todos. Que la conozca cualquiera de la mesa.</p>
+      <form class="card" data-form="words">
+        ${[0, 1, 2].map(i => `<div class="wordset"><label ${i ? '' : 'style="margin-top:0"'}>Palabra ${i + 1}<input name="word${i}" maxlength="40" autocomplete="off" value="${esc(mine[i]?.word)}" required></label>
+          ${cats ? `<select name="cat${i}" aria-label="Categoría de la palabra ${i + 1}" required><option value="">Elegí la categoría</option>${CATEGORIES.map(c => `<option ${mine[i]?.category === c ? 'selected' : ''}>${esc(c)}</option>`).join('')}</select>` : ''}</div>`).join('')}
+        <button class="cut primary">Listo</button>
+      </form>
+      ${live('wait', waiting())}`);
+  }
+
+  const wordsDoneView = () => frame('Tus palabras ya están', `
+    <div class="card"><ul>${game.me.words.map(w => `<li><span>${esc(w.word)}</span>${game.settings.category ? `<span class="tag">${esc(w.category)}</span>` : ''}</li>`).join('')}</ul>
+      <button class="text" data-action="edit-words">Cambiarlas</button></div>${live('wait', waiting())}`);
+
+  // Who we are waiting for, and the host's way out if someone vanished.
+  function waiting() {
+    const left = game.players.filter(p => p.playing && !p.done);
+    if (!left.length) return '';
+    const label = { words: 'Empezar con las que hay', reveal: 'Empezar igual', vote: 'Cerrar la votación' }[game.phase];
+    return `<p class="center">${left.length === 1 && isMe(left[0].id) ? 'Solo faltás vos.' : `Falta${left.length > 1 ? 'n' : ''} ${esc(list(left.map(p => isMe(p.id) ? 'vos' : p.name)))}.`}</p>`
+      + (game.me.isHost ? `<button class="text" data-action="force">${label}</button>` + cancel() : '');
+  }
+  const cancel = () => '<button class="text" data-action="lobby">Cancelar la ronda</button>';
+
+  function secret(mini) {
+    const r = game.me.role;
+    return `<div class="secret ${mini ? 'mini' : ''} ${shown ? 'on' : ''}" id="secret" data-action="peek" role="button" tabindex="0" aria-pressed="${shown}">
+      <fig-foil key="secret" ${shown ? 'calm' : ''}></fig-foil>
+      <div class="in" ${shown ? '' : 'aria-hidden="true"'}>
+        <div class="label">${r.impostor ? 'Sos el' : 'La palabra es'}</div>
+        <div class="big">${r.impostor ? 'Impostor' : esc(r.word)}</div>
+        ${r.category ? `<div class="label">Categoría: ${esc(r.category)}</div>` : ''}
+      </div>
+      <div class="cover"><span>${mini ? 'Ver de nuevo' : 'Tocá para ver'}</span></div></div>`;
+  }
+
+  function revealView() {
+    const k = game.settings.impostors;
+    return frame('Mirá sin que te vean', `
+      <p>${k === 1 ? 'Hay 1 impostor en la mesa.' : `Hay ${k} impostores en la mesa.`} Tocá otra vez para tapar.</p>
+      ${secret(false)}
+      ${live('ready', game.me.seen ? '' : `<button class="cut primary" data-action="seen" ${peeked ? '' : 'disabled'}>Ya la vi</button>`)}
+      ${live('wait', game.me.seen ? waiting() : '')}`);
+  }
+
+  function cluesView() {
+    const t = game.turn;
+    return frame('Digan una pista', `
+      ${live('turn', `<div class="card center"><b>Vuelta ${t.lap} de ${t.laps}</b>
+        <div class="turn ${!isMe(t.id) && /\S{10}/.test(nameOf(t.id)) ? 'long' : ''}">${isMe(t.id) ? 'Te toca' : esc(nameOf(t.id))}</div>
+        <p>${isMe(t.id) ? 'Decí en voz alta una palabra relacionada.' : t.next ? `Después ${isMe(t.next) ? 'te toca a vos' : `sigue ${esc(nameOf(t.next))}`}.` : 'Es la última pista.'}</p>
+        ${isMe(t.id) ? '<button class="cut primary" data-action="said">Ya la dije</button>' : game.me.isHost ? `<button class="text" data-action="said">Pasar al siguiente</button>` : ''}</div>`)}
+      ${secret(true)}
+      <div class="card">${live('order', `<h2>Orden</h2><ul>${game.order.map((id, i) => {
+        const at = t.index % game.order.length;
+        return `<li class="${i === at ? 'now' : i < at ? 'past' : ''}"><span>${esc(nameOf(id))}${isMe(id) ? ' (vos)' : ''}</span>${i === at ? '<span class="tag ink">Habla</span>' : i < at ? '<span>Ya habló</span>' : ''}</li>`; }).join('')}</ul>`)}</div>
+      ${live('host', game.me.isHost ? cancel() : '')}`);
+  }
+
+  function voteView() {
+    const k = game.settings.impostors, voted = game.me.vote && !editVote;
+    const others = game.order.filter(id => !isMe(id));
+    return frame(k === 1 ? '¿Quién es el impostor?' : '¿Quiénes son los impostores?', `
+      ${live('vote', voted
+        ? `<div class="card"><p style="margin-top:0">Votaste a <b>${esc(list(game.me.vote.map(nameOf)))}</b>.</p><button class="text" data-action="edit-vote">Cambiar mi voto</button></div>`
+        : `<p>Discutan y voten. Nadie ve tu voto hasta el final.${k > 1 ? ` Elegí a ${k}.` : ''}</p><div class="card">
+          ${others.map(id => `<button class="pick" data-action="pick" data-id="${id}" aria-pressed="${picks.includes(id)}">${esc(nameOf(id))}</button>`).join('')}
+          <button class="cut" data-action="vote" ${picks.length === k ? '' : 'disabled'}>Votar</button></div>`)}
+      ${live('wait', waiting())}
+      ${secret(true)}`);
+  }
+
+  const watchView = () => frame('Ronda en juego', `<div class="card"><p style="margin:0">Entrás en la próxima ronda. Mientras tanto, escuchá las pistas.</p></div>
+    <div class="card">${live('players', scoreboard('Jugadores', game.me.isHost))}</div>${live('host', game.me.isHost ? cancel() : '')}`);
+
+  function resultView() {
+    const r = game.result, k = r.impostors.length, out = r.caught.length;
+    const free = r.impostors.filter(id => !r.caught.includes(id));
+    const names = ids => esc(list(ids.map(nameOf)));
+    const title = k === 1 ? (out ? '¡Lo descubrieron!' : '¡Se escapó!')
+      : out === k ? '¡Los descubrieron!' : out ? 'Se escapó una parte' : '¡Se escaparon!';
+    const voters = id => Object.keys(r.votes).filter(v => r.votes[v].includes(id));
+    const ranked = Object.keys(r.counts).filter(id => r.counts[id]).sort((a, b) => r.counts[b] - r.counts[a]);
+    return frame(title, `
+      <div class="card center">
+        <fig-seal style="width:58%;margin:0 auto 10px" a="face" b="impostor" flip key="result"></fig-seal>
+        <b>${k === 1 ? 'El impostor era' : 'Los impostores eran'}</b><div class="word">${names(r.impostors)}</div>
+        <p>La palabra era <b>${esc(r.word)}</b>${r.category ? ` (${esc(r.category)})` : ''}${r.by && nameOf(r.by) ? `, escrita por ${esc(nameOf(r.by))}` : ''}.</p>
+        <p>${out ? `${plural(out, 'punto', 'puntos')} para cada uno de los demás.` : ''} ${free.length ? `2 puntos para ${free.length > 1 ? 'cada uno: ' : ''}${names(free)}.` : ''}</p>
+      </div>
+      <div class="card"><h2>Votos</h2>${ranked.length ? `<ul>${ranked.map(id => `<li><span>${esc(nameOf(id))}<br><span class="small soft">${plural(r.counts[id], 'voto', 'votos')}: ${names(voters(id))}</span></span>${r.impostors.includes(id) ? '<span class="tag ink">Impostor</span>' : ''}</li>`).join('')}</ul>` : '<p>Nadie votó.</p>'}
+        ${r.tied.length ? `<p class="small soft">${names(r.tied)} empataron, así que ninguno quedó descubierto.</p>` : ''}</div>
+      <div class="card">${live('players', scoreboard('Puntos', game.me.isHost))}</div>
+      ${live('go', game.me.isHost ? startButton('Otra ronda') + '<button class="text" data-action="lobby">Volver a la sala y cambiar opciones</button>'
+        : `<p class="center">Esperando a que ${esc(game.players.find(p => p.host).name)} siga.</p>`)}`);
+  }
+
+  // ---------- input ----------
+  function setShown(on) {
+    shown = on;
+    const s = document.getElementById('secret');
+    if (!s) return;
+    s.classList.toggle('on', on);
+    s.setAttribute('aria-pressed', on);
+    s.querySelector('.in').toggleAttribute('aria-hidden', !on);
+    s.querySelector('fig-foil').toggleAttribute('calm', on);
+  }
+
+  async function share() {
+    const url = `${location.origin}/impostor/${code}`;
+    if (navigator.share) {
+      try { return await navigator.share({ text: `Sumate a El Impostor, sala ${code}`, url }); }
+      catch (e) { if (e.name === 'AbortError') return; }
+    }
+    try { await navigator.clipboard.writeText(url); toast('Link copiado'); } catch { prompt('Copiá este link:', url); }
+  }
+
+  const actions = {
+    rules: () => rules.showModal(),
+    'close-rules': () => rules.close(),
+    home: () => go('/impostor'),
+    share,
+    set: el => act('settings', { [el.dataset.key]: JSON.parse(el.dataset.value) }),
+    start: () => act('start'),
+    seen: () => { setShown(false); act('seen'); },
+    said: () => act('said', { turn: game.turn.index }),
+    vote: async () => { if (await act('vote', { picks })) { editVote = false; render(); } },
+    'edit-vote': () => { editVote = true; picks = game.me.vote.slice(); render(); },
+    'edit-words': () => { editWords = true; render(); },
+    takeover: () => act('takeover'),
+    peek: () => { setShown(!shown); if (!peeked) { peeked = true; render(); } },
+    pick: el => {
+      const id = el.dataset.id, k = game.settings.impostors;
+      picks = picks.includes(id) ? picks.filter(x => x !== id) : [...picks, id].slice(-k);
+      render();
+      app.querySelector(`.pick[data-id="${id}"]`).focus({ preventScroll: true });
+    },
+    force: () => { if (confirm('¿Seguir sin esperar a los que faltan?')) act('force', { phase: game.phase }); },
+    lobby: () => { if (game.phase === 'result' || confirm('¿Cancelar esta ronda? No suma puntos nadie.')) act('lobby'); },
+    reset: () => { if (confirm('¿Volver los puntos de todos a cero?')) act('reset'); },
+    kick: el => { if (confirm(`¿Sacar a ${nameOf(el.dataset.id)} de la sala?`)) act('kick', { playerId: el.dataset.id }); },
+    leave: () => { if (confirm('¿Salir de la sala? Perdés tus puntos.')) act('leave'); },
+  };
+  document.addEventListener('click', e => {
+    const el = e.target.closest('[data-action]');
+    if (!el || el.disabled) return;
+    e.preventDefault();
+    actions[el.dataset.action](el);
+  });
+  document.addEventListener('keydown', e => {
+    if (e.target.id === 'secret' && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); actions.peek(); }
+  });
+
+  const forms = {
+    code: f => go(`/impostor/${f.code.value.trim().toUpperCase()}`),
+    words: async f => {
+      const words = [0, 1, 2].map(i => ({ word: f[`word${i}`].value, category: f[`cat${i}`]?.value }));
+      if (await act('words', { words })) { editWords = false; render(); }
+    },
+    async create(f) { await enter('', f.name.value); },
+    async join(f) { await enter(`/${code}/join`, f.name.value); },
+  };
+  async function enter(path, name) {
+    if (busy) return;
+    busy = true;
+    try {
+      const r = await api('POST', path, { name });
+      token = r.token; code = r.view.code;
+      store.set(`impostor:${code}`, token); store.set('impostor:name', name.trim());
+      if (!path) history.pushState(null, '', `/impostor/${code}`);
+      missing = false; receive(r.view); render(); poll();
+    } catch (e) { toast(e.message); }
+    finally { busy = false; }
+  }
+  document.addEventListener('submit', e => {
+    e.preventDefault();
+    const f = e.target;
+    forms[f.dataset.form]({ ...Object.fromEntries([...f.elements].filter(x => x.name).map(x => [x.name, x])) });
+  });
+
+  // Leaving the page covers the word, so it isn't on show when the phone wakes up.
+  document.addEventListener('visibilitychange', () => { if (document.hidden) setShown(false); else refresh(); });
+
+  // ---------- boot ----------
+  function poll() { clearInterval(timer); timer = setInterval(() => { if (!document.hidden) refresh(); }, POLL_MS); }
+  function go(path) { history.pushState(null, '', path); boot(); }
+  function boot() {
+    clearInterval(timer);
+    const m = location.pathname.match(/^\/impostor\/([A-Za-z]{4})\/?$/);
+    code = m ? m[1].toUpperCase() : null;
+    token = code && store.get(`impostor:${code}`);
+    game = null; missing = offline = shown = false; screen = null;
+    render();
+    prefill();
+    if (code) { refresh().then(prefill); poll(); }
+  }
+  function prefill() {
+    const i = app.querySelector('[data-form="create"] input, [data-form="join"] input');
+    if (i && !i.value) i.value = store.get('impostor:name') || '';
+  }
+  addEventListener('popstate', boot);
+  boot();
+})();
+</script>
+</body>
+</html>

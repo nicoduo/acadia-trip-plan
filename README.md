@@ -60,6 +60,25 @@ The code is `game/game.js` (JSON API under `/api/game`, no dependencies) and `ga
 progress. Games expire after 7 days of inactivity. On Railway, mount a volume at `DATA_DIR` if
 you want games to survive redeploys; without one they survive restarts but not new deploys.
 
+## El Impostor (party game) — `/impostor`
+
+Everyone gets the same word on their phone, except the impostor, who only sees that they are the
+impostor. Players take turns saying a related word out loud, twice around, then vote in secret.
+
+- **Points:** impostor caught, 1 point to everyone else. Impostor gets away, 2 points to them. With
+  2 or 3 impostors each player votes for that many people and points count per impostor. A tie for
+  the last place catches nobody in the tie.
+- **Options (host, in the lobby):** 1, 2 or 3 impostors (at least 3, 5 or 7 players); show the
+  category, to the impostor too; play with your own words. With own words everyone enters 3 before
+  each round (unused ones come prefilled) and one is drawn, never one the impostor wrote unless
+  there is no other.
+- **If someone vanishes:** the host can go on without them or remove them, and if the host's page is
+  away for 45 seconds anyone can take over. Latecomers join in the next round.
+
+`impostor/impostor.js` is the rules and the JSON API (`/api/impostor`), `impostor/words.js` the
+built-in words by category, `impostor/index.html` the client (polls every 1.5 s). State is mirrored
+to `$DATA_DIR/impostor.json`; rooms expire after 7 days. `npm test` runs the rules' tests.
+
 ## Running it
 
 ```bash

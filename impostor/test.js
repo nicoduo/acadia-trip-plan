@@ -1,0 +1,146 @@
+'use strict';
+// node --test impostor/test.js
+
+process.env.DATA_DIR = require('fs').mkdtempSync(require('path').join(require('os').tmpdir(), 'impostor-'));
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const { route, tally, games, BUILT_IN } = require('./impostor.js');
+
+function room(n, settings = {}) {
+  const first = route('POST', [], '', { name: 'J0' });
+  const code = first.view.code;
+  const tokens = [first.token];
+  for (let i = 1; i < n; i++) tokens.push(route('POST', [code, 'join'], '', { name: 'J' + i }).token);
+  const r = {
+    code, tokens, g: games.get(code),
+    act: (i, action, body = {}) => route('POST', [code, action], tokens[i], body).view,
+    see: i => route('GET', [code], i == null ? '' : tokens[i], {}).view,
+    id: i => r.g.players.find(p => p.token === tokens[i]).id,
+    all: f => tokens.forEach((_, i) => f(i)),
+  };
+  r.act(0, 'settings', settings);
+  return r;
+}
+const toVote = r => {
+  r.all(i => r.act(i, 'seen'));
+  while (r.g.phase === 'clues') r.act(0, 'said', { turn: r.g.round.turn });
+};
+const impostorsOf = r => r.tokens.map((_, i) => i).filter(i => r.g.round.impostors.includes(r.id(i)));
+
+test('one impostor: caught gives 1 to the others, escaping gives 2', () => {
+  for (const caught of [true, false]) {
+    const r = room(4);
+    r.act(0, 'start');
+    toVote(r);
+    assert.equal(r.g.round.turns.length, 8);
+    const [bad] = impostorsOf(r);
+    const innocent = [0, 1, 2, 3].filter(i => i !== bad);
+    r.all(i => r.act(i, 'vote', { picks: [r.id(i === bad || !caught ? innocent.find(x => x !== i) : bad)] }));
+    assert.equal(r.g.phase, 'result');
+    r.all(i => assert.equal(r.g.players[i].score, i === bad ? (caught ? 0 : 2) : (caught ? 1 : 0)));
+  }
+});
+
+test('phones never get the secret before the result', () => {
+  const r = room(5, { impostors: 2, category: true });
+  r.act(0, 'start');
+  const check = () => {
+    const { word, category, impostors } = r.g.round;
+    r.all(i => {
+      const v = r.see(i), text = JSON.stringify(v), isImpostor = impostors.includes(r.id(i));
+      assert.equal(v.me.role.impostor, isImpostor);
+      assert.equal(v.me.role.category, category);
+      assert.equal(v.me.role.word, isImpostor ? undefined : word);
+      assert.ok(!text.includes('"impostors":['));
+      assert.equal(text.includes(JSON.stringify(word)), !isImpostor);
+      assert.equal(v.result, undefined);
+    });
+    assert.ok(!JSON.stringify(r.see(null)).includes(JSON.stringify(word)));
+    for (const t of r.tokens) assert.ok(!JSON.stringify(r.see(0)).includes(t));
+  };
+  check(); r.all(i => r.act(i, 'seen')); check();
+  while (r.g.phase === 'clues') r.act(0, 'said', { turn: r.g.round.turn });
+  check();
+});
+
+test('the category stays hidden unless it is on', () => {
+  const r = room(3);
+  r.act(0, 'start');
+  r.all(i => assert.equal(r.see(i).me.role.category, null));
+});
+
+test('own words: 3 each, before every round, and never one the impostor wrote', () => {
+  for (let n = 0; n < 60; n++) {
+    const r = room(3, { ownWords: true, category: true });
+    r.act(0, 'start');
+    const mine = i => ({ words: [0, 1, 2].map(k => ({ word: `w${i}${k}`, category: 'Animales' })) });
+    assert.throws(() => r.act(0, 'words', { words: mine(0).words.slice(1) }), /3 palabras/);
+    assert.throws(() => r.act(0, 'words', { words: [{ word: 'a' }, { word: 'b' }, { word: 'c' }] }), /categor/);
+    r.all(i => r.act(i, 'words', mine(i)));
+    assert.equal(r.g.phase, 'reveal');
+    assert.ok(!r.g.round.impostors.includes(r.g.round.by));
+    assert.equal(r.g.round.category, 'Animales');
+    toVote(r);
+    r.all(i => r.act(i, 'vote', { picks: [r.id((i + 1) % 3)] }));
+    r.act(0, 'start');
+    assert.equal(r.g.phase, 'words');
+    assert.ok(r.g.players.every(p => !p.ready));
+  }
+});
+
+test('ties at the cut catch nobody in the tie', () => {
+  const t = (n, votes) => tally({ impostors: Array(n).fill('x'), order: ['a', 'b', 'c', 'd', 'e'], votes });
+  assert.deepEqual(t(1, { a: ['b'], b: ['a'] }), { counts: { a: 1, b: 1, c: 0, d: 0, e: 0 }, accused: [], tied: ['a', 'b'] });
+  assert.deepEqual(t(2, { a: ['b', 'c'], c: ['b', 'd'] }).accused, ['b']);
+  assert.deepEqual(t(2, { a: ['b', 'c'], c: ['b', 'd'] }).tied, ['c', 'd']);
+  assert.deepEqual(t(2, { a: ['b', 'c'], d: ['b', 'c'], b: ['a', 'e'] }), { counts: { a: 1, b: 2, c: 2, d: 0, e: 1 }, accused: ['b', 'c'], tied: [] });
+});
+
+test('impostors are a minority, and votes match their number', () => {
+  const r = room(4, { impostors: 2 });
+  assert.throws(() => r.act(0, 'start'), /al menos 5/);
+  r.act(0, 'settings', { impostors: 1 });
+  r.act(0, 'start');
+  toVote(r);
+  assert.throws(() => r.act(1, 'vote', { picks: [r.id(1)] }));
+  assert.throws(() => r.act(1, 'vote', { picks: [r.id(0), r.id(2)] }));
+});
+
+test('a double tap does not skip a turn, and only the speaker or host can pass', () => {
+  const r = room(4);
+  r.act(0, 'start');
+  r.all(i => r.act(i, 'seen'));
+  const other = [1, 2, 3].find(i => r.id(i) !== r.g.round.turns[0].id);
+  assert.throws(() => r.act(other, 'said', { turn: 0 }), /tu turno/);
+  r.act(0, 'said', { turn: 0 }); r.act(0, 'said', { turn: 0 });
+  assert.equal(r.g.round.turn, 1);
+});
+
+test('someone leaving mid-round', () => {
+  const r = room(5);
+  r.act(0, 'start');
+  r.all(i => r.act(i, 'seen'));
+  for (let k = 0; k < 6; k++) r.act(0, 'said', { turn: k });
+  const next = r.g.round.turns[6].id;
+  const quiet = [0, 1, 2, 3, 4].find(i => !impostorsOf(r).includes(i) && r.id(i) !== next);
+  route('POST', [r.code, 'leave'], r.tokens[quiet], {});
+  assert.equal(r.g.round.turns[r.g.round.turn].id, next);
+  assert.equal(r.g.round.turns.length, 8);
+  const bad = r.g.players.find(p => r.g.round.impostors.includes(p.id));
+  route('POST', [r.code, 'leave'], bad.token, {});
+  assert.equal(r.g.phase, 'lobby');
+  assert.ok(r.g.players.some(p => p.id === r.g.hostId));
+});
+
+test('late joiners wait for the next round, and only the host runs the game', () => {
+  const r = room(3);
+  r.act(0, 'start');
+  const late = route('POST', [r.code, 'join'], '', { name: 'Tarde' });
+  assert.equal(late.view.me.role, undefined);
+  assert.throws(() => r.act(1, 'lobby'), /organiza/);
+  assert.throws(() => r.act(1, 'takeover'), /volvió/);
+});
+
+test('the built-in list has no repeats', () => {
+  assert.equal(new Set(BUILT_IN.map(w => w.word.toLowerCase())).size, BUILT_IN.length);
+});

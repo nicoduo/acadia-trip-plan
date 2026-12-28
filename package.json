@@ -4,7 +4,8 @@
   "description": "Juegos Nico: party games to play from your phone, plus the Acadia trip plan at /acadia",
   "main": "server.js",
   "scripts": {
-    "start": "node server.js"
+    "start": "node server.js",
+    "test": "node --test impostor/test.js"
   },
   "engines": {
     "node": ">=18"
