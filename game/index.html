@@ -144,8 +144,13 @@
     if (token) q.set('token', token);
     if (hostKey) q.set('hostKey', hostKey);
     const hadError = !!lastError;
+    // An answer to a question asked before we joined (or in another game) must not count:
+    // it says we aren't playing, and we would throw away the token we just got.
+    const asked = code, as = token;
+    const stale = () => code !== asked || token !== as;
     try {
       const next = await api('GET', `/api/game/${code}?${q}`);
+      if (stale()) return;
       lastError = null;
       // If our stored host key is wrong the server just says isHost:false.
       if (hostKey && !next.isHost) { hostKey = null; store.set(`tw:${code}:host`, null); }
@@ -158,6 +163,7 @@
       game = next;
       if (unchanged && !hadError) return;
     } catch (e) {
+      if (stale()) return;
       lastError = e.message;
       if (/No game/.test(e.message)) game = null;
     }
@@ -449,6 +455,7 @@
 
     const secret = me.alive ? `
       <div class="card">
+        ${me.inheritedFrom ? `<div class="banner" style="margin-top:0"><b>${esc(me.inheritedFrom)}</b> quedó afuera. Ahora tenés su víctima y su palabra.</div>` : ''}
         <div class="secret ${revealed ? 'revealed' : ''}" id="secret" role="button" tabindex="0" aria-pressed="${revealed}">
           <fig-foil key="secret" ${revealed ? 'calm' : ''}></fig-foil>
           <div class="in">

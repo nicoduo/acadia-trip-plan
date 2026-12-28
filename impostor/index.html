@@ -139,14 +139,17 @@
   }
 
   async function refresh() {
-    const asked = code;
+    const asked = code, as = token;
+    // Joining takes a while on a slow network. An answer to a question asked before we
+    // had a token says we aren't in the room, so it must not count.
+    const stale = () => code !== asked || token !== as;
     if (!asked) return;
     try {
       const { view } = await api('GET', `/${asked}`);
-      if (code !== asked) return;
+      if (stale()) return;
       offline = false; receive(view);
     } catch (e) {
-      if (code !== asked) return;
+      if (stale()) return;
       if (e.status === 404) { missing = true; game = null; } else offline = true;
     }
     render();
@@ -429,11 +432,15 @@
     async create(f) { await enter('', f.name.value); },
     async join(f) { await enter(`/${code}/join`, f.name.value); },
   };
+  // Sent with every attempt to join from this page: if the answer got lost, trying
+  // again gets the same seat back instead of "that name is taken".
+  const joinKey = Array.from(crypto.getRandomValues(new Uint8Array(16)), b => b.toString(16).padStart(2, '0')).join('');
+
   async function enter(path, name) {
     if (busy) return;
     busy = true;
     try {
-      const r = await api('POST', path, { name });
+      const r = await api('POST', path, { name, key: joinKey });
       token = r.token; code = r.view.code;
       store.set(`impostor:${code}`, token); store.set('impostor:name', name.trim());
       if (!path) history.pushState(null, '', `/impostor/${code}`);

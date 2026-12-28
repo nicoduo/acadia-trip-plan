@@ -257,12 +257,12 @@ function view(g, me) {
 
 // ---------- actions ----------
 
-function addPlayer(g, rawName) {
+function addPlayer(g, rawName, key) {
   const name = clean(rawName, 20);
   if (!name) throw bad('Escribí tu nombre');
   if (g.players.some(p => same(p.name, name))) throw bad('Ya hay alguien con ese nombre, agregá una inicial');
   if (g.players.length >= MAX_PLAYERS) throw bad('La sala está llena');
-  const p = { id: token(6), token: token(), name, score: 0, words: [], ready: false, seenAt: Date.now() };
+  const p = { id: token(6), token: token(), name, score: 0, joinKey: clean(key, 64) || null, words: [], ready: false, seenAt: Date.now() };
   g.players.push(p);
   return p;
 }
@@ -368,7 +368,9 @@ function route(method, parts, bearer, body) {
 
   const action = parts[1];
   if (action === 'join') {
-    if (!me) { me = addPlayer(g, body.name); touch(g); }
+    const key = clean(body.key, 64);
+    if (!me && key) me = g.players.find(p => p.joinKey === key) || null; // a retry
+    if (!me) { me = addPlayer(g, body.name, key); touch(g); }
     return { token: me.token, view: view(g, me) };
   }
   if (!me) throw new HttpError(403, 'Ya no estás en esta sala');

@@ -147,6 +147,17 @@ test('late joiners wait for the next round, and only the host runs the game', ()
   assert.throws(() => r.act(1, 'takeover'), /volvió/);
 });
 
+test('joining again after a lost answer gives the same seat', () => {
+  const r = room(2);
+  const join = (name, key) => route('POST', [r.code, 'join'], '', { name, key });
+  const first = join('Nico', 'k1');
+  assert.equal(join('Nico', 'k1').token, first.token);
+  assert.equal(r.g.players.length, 3);
+  assert.throws(() => join('Nico', 'k2'), /ese nombre/);
+  assert.throws(() => join('Nico'), /ese nombre/);
+  assert.ok(!JSON.stringify(r.see(0)).includes('k1'));
+});
+
 test('the built-in list has no repeats', () => {
   assert.equal(new Set(BUILT_IN.map(w => w.word.toLowerCase())).size, BUILT_IN.length);
 });

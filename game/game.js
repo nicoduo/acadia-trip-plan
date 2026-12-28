@@ -148,6 +148,7 @@ function assignRound(g) {
   ring.forEach((p, i) => {
     p.targetId = ring[(i + 1) % ring.length].id;
     p.word = deal[i];
+    p.inheritedFrom = null;
     p.kills = 0;
     p.eliminatedBy = null;
     p.eliminatedAt = null;
@@ -179,6 +180,7 @@ function eliminate(g, victim, killer, how, extra = {}) {
   if (hunter && victim.targetId && victim.targetId !== hunter.id) {
     hunter.targetId = victim.targetId;
     hunter.word = victim.word;
+    hunter.inheritedFrom = victim.name;
   }
   victim.targetId = null;
   g.claims = g.claims.filter(c => c.killerId !== victim.id && c.victimId !== victim.id);
@@ -229,6 +231,8 @@ function view(g, { player, isHost }) {
       ownWord: player.ownWord || null,
       word: player.alive && g.status === 'playing' ? player.word : null,
       eliminatedHow: player.eliminatedHow || null,
+      // Whose target and word I now hold, if I got them from someone who is out.
+      inheritedFrom: g.status === 'playing' ? player.inheritedFrom || null : null,
       target: target ? publicPlayer(target) : null,
       eliminatedBy: player.eliminatedBy
         ? (g.players.find(p => p.id === player.eliminatedBy) || {}).name || null
