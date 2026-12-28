@@ -5,8 +5,8 @@
 // One round:
 //   words   (only with "own words") everyone writes 3 words
 //   reveal  everyone sees the same word; the impostors only see that they are impostors
-//   clues   2 laps: on their turn, each player says a related word out loud
-//   vote    everyone secretly picks as many suspects as there are impostors
+//   vote    two laps of clues out loud, in the order people sit (the phones don't
+//           track turns); then everyone secretly picks as many suspects as there are impostors
 //   result  1 point to each innocent per impostor caught, 2 to each impostor who got away
 //
 // view() is the only thing sent to phones. It must never tell a player who the
@@ -24,7 +24,6 @@ const DATA_FILE = path.join(DATA_DIR, 'impostor.json');
 const GAME_TTL_MS = 7 * 24 * 60 * 60 * 1000;
 const HOST_AWAY_MS = 45 * 1000;
 const MAX_PLAYERS = 30;
-const LAPS = 2;
 const OWN_WORDS = 3;
 const OTHER = 'Otra cosa';
 const CATEGORIES = [...Object.keys(WORDS), OTHER];
@@ -150,8 +149,6 @@ function deal(g) {
     category: g.settings.category ? category : null,
     order,
     seen: [],
-    turns: Array.from({ length: LAPS }, (_, lap) => order.map(id => ({ id, lap }))).flat(),
-    turn: 0,
     votes: {},
     result: null,
   };
@@ -193,8 +190,7 @@ function finish(g) {
 function advance(g) {
   const r = g.round;
   if (g.phase === 'words' && g.players.every(p => p.ready)) deal(g);
-  else if (g.phase === 'reveal' && r.order.every(id => r.seen.includes(id))) g.phase = 'clues';
-  else if (g.phase === 'clues' && r.turn >= r.turns.length) g.phase = 'vote';
+  else if (g.phase === 'reveal' && r.order.every(id => r.seen.includes(id))) g.phase = 'vote';
   else if (g.phase === 'vote' && r.order.every(id => r.votes[id])) finish(g);
 }
 
@@ -215,8 +211,6 @@ function removePlayer(g, id) {
   if (r.impostors.includes(id)) return toLobby(g, `Salió ${gone.name}, que era impostor. La ronda se anula.`);
   if (r.order.length - 1 < need) return toLobby(g, `Salió ${gone.name} y no alcanzan los jugadores. La ronda se anula.`);
   r.order = r.order.filter(x => x !== id);
-  r.turn -= r.turns.slice(0, r.turn).filter(t => t.id === id).length;
-  r.turns = r.turns.filter(t => t.id !== id);
   delete r.votes[id];
   for (const [voter, picks] of Object.entries(r.votes)) if (picks.includes(id)) delete r.votes[voter];
   advance(g);
@@ -241,10 +235,6 @@ function view(g, me) {
   };
   if (r) {
     out.order = r.order;
-    if (g.phase === 'clues') {
-      const t = r.turns[r.turn];
-      out.turn = { index: r.turn, id: t.id, lap: t.lap + 1, laps: LAPS, next: r.turns[r.turn + 1] ? r.turns[r.turn + 1].id : null };
-    }
     if (g.phase === 'result') {
       out.result = { ...r.result, impostors: r.impostors, word: r.word, category: r.category, votes: r.votes, by: r.by };
     }
@@ -297,14 +287,6 @@ const playerActions = {
     if (!g.round.seen.includes(me.id)) g.round.seen.push(me.id);
     advance(g);
   },
-  // `turn` says which turn the phone was looking at, so a double tap can't skip someone.
-  said(g, me, body) {
-    need(g, 'clues');
-    if (body.turn !== g.round.turn) return;
-    if (g.round.turns[g.round.turn].id !== me.id && me.id !== g.hostId) throw bad('Todavía no es tu turno');
-    g.round.turn += 1;
-    advance(g);
-  },
   vote(g, me, body) {
     need(g, 'vote'); inRound(g, me);
     const picks = [...new Set(Array.isArray(body.picks) ? body.picks : [])];
@@ -336,7 +318,7 @@ const hostActions = {
     if (g.phase === 'words') {
       if (!g.players.some(p => p.ready)) throw bad('Todavía nadie escribió sus palabras');
       deal(g);
-    } else if (g.phase === 'reveal') g.phase = 'clues';
+    } else if (g.phase === 'reveal') g.phase = 'vote';
     else if (g.phase === 'vote') {
       if (!Object.keys(g.round.votes).length) throw bad('Todavía no votó nadie');
       finish(g);

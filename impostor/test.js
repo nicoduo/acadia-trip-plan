@@ -21,10 +21,7 @@ function room(n, settings = {}) {
   r.act(0, 'settings', settings);
   return r;
 }
-const toVote = r => {
-  r.all(i => r.act(i, 'seen'));
-  while (r.g.phase === 'clues') r.act(0, 'said', { turn: r.g.round.turn });
-};
+const toVote = r => r.all(i => r.act(i, 'seen'));
 const impostorsOf = r => r.tokens.map((_, i) => i).filter(i => r.g.round.impostors.includes(r.id(i)));
 
 test('one impostor: caught gives 1 to the others, escaping gives 2', () => {
@@ -32,7 +29,7 @@ test('one impostor: caught gives 1 to the others, escaping gives 2', () => {
     const r = room(4);
     r.act(0, 'start');
     toVote(r);
-    assert.equal(r.g.round.turns.length, 8);
+    assert.equal(r.g.phase, 'vote');
     const [bad] = impostorsOf(r);
     const innocent = [0, 1, 2, 3].filter(i => i !== bad);
     r.all(i => r.act(i, 'vote', { picks: [r.id(i === bad || !caught ? innocent.find(x => x !== i) : bad)] }));
@@ -59,8 +56,6 @@ test('phones never get the secret before the result', () => {
     for (const t of r.tokens) assert.ok(!JSON.stringify(r.see(0)).includes(t));
   };
   check(); r.all(i => r.act(i, 'seen')); check();
-  while (r.g.phase === 'clues') r.act(0, 'said', { turn: r.g.round.turn });
-  check();
 });
 
 test('the category stays hidden unless it is on', () => {
@@ -106,26 +101,17 @@ test('impostors are a minority, and votes match their number', () => {
   assert.throws(() => r.act(1, 'vote', { picks: [r.id(0), r.id(2)] }));
 });
 
-test('a double tap does not skip a turn, and only the speaker or host can pass', () => {
-  const r = room(4);
-  r.act(0, 'start');
-  r.all(i => r.act(i, 'seen'));
-  const other = [1, 2, 3].find(i => r.id(i) !== r.g.round.turns[0].id);
-  assert.throws(() => r.act(other, 'said', { turn: 0 }), /tu turno/);
-  r.act(0, 'said', { turn: 0 }); r.act(0, 'said', { turn: 0 });
-  assert.equal(r.g.round.turn, 1);
-});
-
 test('someone leaving mid-round', () => {
   const r = room(5);
   r.act(0, 'start');
-  r.all(i => r.act(i, 'seen'));
-  for (let k = 0; k < 6; k++) r.act(0, 'said', { turn: k });
-  const next = r.g.round.turns[6].id;
-  const quiet = [0, 1, 2, 3, 4].find(i => !impostorsOf(r).includes(i) && r.id(i) !== next);
+  toVote(r);
+  const [quiet, voter, other] = [0, 1, 2, 3, 4].filter(i => !impostorsOf(r).includes(i));
+  r.act(voter, 'vote', { picks: [r.id(quiet)] });
+  r.act(other, 'vote', { picks: [r.id(voter)] });
+  const kept = r.id(other);
   route('POST', [r.code, 'leave'], r.tokens[quiet], {});
-  assert.equal(r.g.round.turns[r.g.round.turn].id, next);
-  assert.equal(r.g.round.turns.length, 8);
+  assert.equal(r.g.round.order.length, 4);
+  assert.deepEqual(Object.keys(r.g.round.votes), [kept]); // a vote for someone who left is cast again
   const bad = r.g.players.find(p => r.g.round.impostors.includes(p.id));
   route('POST', [r.code, 'leave'], bad.token, {});
   assert.equal(r.g.phase, 'lobby');

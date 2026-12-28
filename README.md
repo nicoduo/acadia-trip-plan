@@ -63,7 +63,8 @@ you want games to survive redeploys; without one they survive restarts but not n
 ## El Impostor (party game) — `/impostor`
 
 Everyone gets the same word on their phone, except the impostor, who only sees that they are the
-impostor. Players take turns saying a related word out loud, twice around, then vote in secret.
+impostor. Players say a related word out loud, twice around in the order they sit (the phones don't
+track turns), then vote in secret.
 
 - **Points:** impostor caught, 1 point to everyone else. Impostor gets away, 2 points to them. With
   2 or 3 impostors each player votes for that many people and points count per impostor. A tie for

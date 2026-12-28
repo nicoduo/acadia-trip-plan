@@ -66,10 +66,6 @@
   .secret .cover span { background: var(--ink); color: #fff; font-weight: 700; border-radius: 999px; padding: 10px 20px; }
   .secret.on .cover { display: none; }
 
-  .turn { font: 900 52px/1 var(--title); margin: 4px 0 8px; overflow-wrap: anywhere; }
-  .turn.long { font-size: 38px; }
-  .now { font-weight: 800; }
-  .past { color: var(--soft); font-weight: 400; }
   .pick { display: flex; justify-content: space-between; align-items: center; text-align: left; min-height: 56px; margin-top: 8px; padding: 8px 20px; border: 0; border-radius: 999px; background: var(--tint); color: var(--ink); font-weight: 700; overflow-wrap: anywhere; }
   .pick[aria-pressed=true] { background: var(--pop); color: var(--on-pop); }
   .word { font: 900 38px/1.05 var(--title); overflow-wrap: anywhere; }
@@ -92,7 +88,7 @@
   <h2 id="rulesTitle" tabindex="-1" autofocus style="outline:0">Cómo se juega</h2>
   <ol>
     <li>Cada uno entra desde su celular. Todos reciben la misma palabra, menos el impostor, que solo ve que es el impostor.</li>
-    <li>Hay dos vueltas. En tu turno decís en voz alta una palabra relacionada con la secreta. Ni tan obvia que se la regales al impostor, ni tan rara que sospechen de vos.</li>
+    <li>Den dos vueltas, en el orden en que están sentados. En tu turno decís en voz alta una palabra relacionada con la secreta. Ni tan obvia que se la regales al impostor, ni tan rara que sospechen de vos.</li>
     <li>El impostor escucha a los demás y disimula.</li>
     <li>Discuten y votan en secreto, cada uno desde su celular. Queda descubierto el más votado. Si hay empate en ese lugar, nadie de los empatados queda descubierto.</li>
     <li>Si lo descubren, cada uno de los demás suma 1 punto. Si se escapa, el impostor suma 2.</li>
@@ -225,7 +221,6 @@
     if (game.phase === 'result') return draw('result' + host + game.number, resultView);
     if (!me.role) return draw('watch', watchView);
     if (game.phase === 'reveal') return draw('reveal' + game.number, revealView);
-    if (game.phase === 'clues') return draw('clues' + game.number, cluesView);
     return draw('vote' + game.number, voteView);
   }
 
@@ -343,27 +338,13 @@
       ${live('wait', game.me.seen ? waiting() : '')}`);
   }
 
-  function cluesView() {
-    const t = game.turn;
-    return frame('Digan una pista', `
-      ${live('turn', `<div class="card center"><b>Vuelta ${t.lap} de ${t.laps}</b>
-        <div class="turn ${!isMe(t.id) && /\S{10}/.test(nameOf(t.id)) ? 'long' : ''}">${isMe(t.id) ? 'Te toca' : esc(nameOf(t.id))}</div>
-        <p>${isMe(t.id) ? 'Decí en voz alta una palabra relacionada.' : t.next ? `Después ${isMe(t.next) ? 'te toca a vos' : `sigue ${esc(nameOf(t.next))}`}.` : 'Es la última pista.'}</p>
-        ${isMe(t.id) ? '<button class="cut primary" data-action="said">Ya la dije</button>' : game.me.isHost ? `<button class="text" data-action="said">Pasar al siguiente</button>` : ''}</div>`)}
-      ${secret(true)}
-      <div class="card">${live('order', `<h2>Orden</h2><ul>${game.order.map((id, i) => {
-        const at = t.index % game.order.length;
-        return `<li class="${i === at ? 'now' : i < at ? 'past' : ''}"><span>${esc(nameOf(id))}${isMe(id) ? ' (vos)' : ''}</span>${i === at ? '<span class="tag ink">Habla</span>' : i < at ? '<span>Ya habló</span>' : ''}</li>`; }).join('')}</ul>`)}</div>
-      ${live('host', game.me.isHost ? cancel() : '')}`);
-  }
-
   function voteView() {
     const k = game.settings.impostors, voted = game.me.vote && !editVote;
     const others = game.order.filter(id => !isMe(id));
     return frame(k === 1 ? '¿Quién es el impostor?' : '¿Quiénes son los impostores?', `
       ${live('vote', voted
         ? `<div class="card"><p style="margin-top:0">Votaste a <b>${esc(list(game.me.vote.map(nameOf)))}</b>.</p><button class="text" data-action="edit-vote">Cambiar mi voto</button></div>`
-        : `<p>Discutan y voten. Nadie ve tu voto hasta el final.${k > 1 ? ` Elegí a ${k}.` : ''}</p><div class="card">
+        : `<p>Den dos vueltas en ronda: cada uno dice una palabra relacionada. Después discutan y voten. Nadie ve tu voto hasta el final.${k > 1 ? ` Elegí a ${k}.` : ''}</p><div class="card">
           ${others.map(id => `<button class="pick" data-action="pick" data-id="${id}" aria-pressed="${picks.includes(id)}">${esc(nameOf(id))}</button>`).join('')}
           <button class="cut" data-action="vote" ${picks.length === k ? '' : 'disabled'}>Votar</button></div>`)}
       ${live('wait', waiting())}
@@ -423,7 +404,6 @@
     set: el => act('settings', { [el.dataset.key]: JSON.parse(el.dataset.value) }),
     start: () => act('start'),
     seen: () => { setShown(false); act('seen'); },
-    said: () => act('said', { turn: game.turn.index }),
     vote: async () => { if (await act('vote', { picks })) { editVote = false; render(); } },
     'edit-vote': () => { editVote = true; picks = game.me.vote.slice(); render(); },
     'edit-words': () => { editWords = true; render(); },
