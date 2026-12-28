@@ -21,15 +21,13 @@ function room(n, settings = {}) {
   r.act(0, 'settings', settings);
   return r;
 }
-const toVote = r => r.all(i => r.act(i, 'seen'));
 const impostorsOf = r => r.tokens.map((_, i) => i).filter(i => r.g.round.impostors.includes(r.id(i)));
 
 test('one impostor: caught gives 1 to the others, escaping gives 2', () => {
   for (const caught of [true, false]) {
     const r = room(4);
     r.act(0, 'start');
-    toVote(r);
-    assert.equal(r.g.phase, 'vote');
+      assert.equal(r.g.phase, 'vote');
     const [bad] = impostorsOf(r);
     const innocent = [0, 1, 2, 3].filter(i => i !== bad);
     r.all(i => r.act(i, 'vote', { picks: [r.id(i === bad || !caught ? innocent.find(x => x !== i) : bad)] }));
@@ -55,7 +53,9 @@ test('phones never get the secret before the result', () => {
     assert.ok(!JSON.stringify(r.see(null)).includes(JSON.stringify(word)));
     for (const t of r.tokens) assert.ok(!JSON.stringify(r.see(0)).includes(t));
   };
-  check(); r.all(i => r.act(i, 'seen')); check();
+  check();
+  r.act(0, 'vote', { picks: [r.id(1), r.id(2)] });
+  check();
 });
 
 test('the category stays hidden unless it is on', () => {
@@ -72,11 +72,10 @@ test('own words: 3 each, before every round, and never one the impostor wrote', 
     assert.throws(() => r.act(0, 'words', { words: mine(0).words.slice(1) }), /3 palabras/);
     assert.throws(() => r.act(0, 'words', { words: [{ word: 'a' }, { word: 'b' }, { word: 'c' }] }), /categor/);
     r.all(i => r.act(i, 'words', mine(i)));
-    assert.equal(r.g.phase, 'reveal');
+    assert.equal(r.g.phase, 'vote');
     assert.ok(!r.g.round.impostors.includes(r.g.round.by));
     assert.equal(r.g.round.category, 'Animales');
-    toVote(r);
-    r.all(i => r.act(i, 'vote', { picks: [r.id((i + 1) % 3)] }));
+      r.all(i => r.act(i, 'vote', { picks: [r.id((i + 1) % 3)] }));
     r.act(0, 'start');
     assert.equal(r.g.phase, 'words');
     assert.ok(r.g.players.every(p => !p.ready));
@@ -96,7 +95,6 @@ test('impostors are a minority, and votes match their number', () => {
   assert.throws(() => r.act(0, 'start'), /al menos 5/);
   r.act(0, 'settings', { impostors: 1 });
   r.act(0, 'start');
-  toVote(r);
   assert.throws(() => r.act(1, 'vote', { picks: [r.id(1)] }));
   assert.throws(() => r.act(1, 'vote', { picks: [r.id(0), r.id(2)] }));
 });
@@ -105,8 +103,7 @@ test('voice vote: the host marks who was thrown out', () => {
   for (const marked of [2, 1, 0]) {
     const r = room(5, { impostors: 2, voiceVote: true });
     r.act(0, 'start');
-    toVote(r);
-    const bad = impostorsOf(r);
+      const bad = impostorsOf(r);
     assert.throws(() => r.act(1, 'vote', { picks: bad.map(r.id) }), /viva voz/);
     assert.throws(() => r.act(1, 'mark', { picks: [] }), /organiza/);
     assert.throws(() => r.act(0, 'mark', { picks: [0, 1, 2].map(r.id) }), /Revisá/);
@@ -117,14 +114,12 @@ test('voice vote: the host marks who was thrown out', () => {
   }
   const r = room(3);
   r.act(0, 'start');
-  toVote(r);
   assert.throws(() => r.act(0, 'mark', { picks: [r.id(1)] }), /celular/);
 });
 
 test('someone leaving mid-round', () => {
   const r = room(5);
   r.act(0, 'start');
-  toVote(r);
   const [quiet, voter, other] = [0, 1, 2, 3, 4].filter(i => !impostorsOf(r).includes(i));
   r.act(voter, 'vote', { picks: [r.id(quiet)] });
   r.act(other, 'vote', { picks: [r.id(voter)] });

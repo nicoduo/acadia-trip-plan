@@ -56,11 +56,9 @@
 
   /* the secret, under foil */
   .secret { position: relative; padding: 34px 28px 38px; text-align: center; min-height: 230px; cursor: pointer; user-select: none; -webkit-user-select: none; display: grid; align-content: center; color: var(--ink); margin: 14px 0; }
-  .secret.mini { min-height: 150px; padding: 24px 24px 28px; }
   .secret .in { position: relative; visibility: hidden; }
   .secret.on .in { visibility: visible; }
   .secret .big { font: 900 42px/1.05 var(--title); margin: 4px 0; overflow-wrap: anywhere; }
-  .secret.mini .big { font-size: 32px; }
   .secret .label { font-weight: 700; font-size: 16px; }
   .secret .cover { position: absolute; inset: 0; display: grid; place-items: center; }
   .secret .cover span { background: var(--ink); color: #fff; font-weight: 700; border-radius: 999px; padding: 10px 20px; }
@@ -91,7 +89,6 @@
 
   let code = null, token = null, game = null, missing = false, offline = false;
   let shown = false;     // the secret is uncovered right now
-  let peeked = false;    // it was uncovered at least once this round
   let picks = [], editVote = false, editWords = false, busy = false, timer = null;
 
   const store = {
@@ -131,7 +128,6 @@
     if (token && !next.me) { token = null; store.set(`impostor:${code}`, null); toast('Ya no estás en la sala'); }
     if (!game || next.phase !== game.phase || next.number !== game.number) {
       shown = false; picks = []; editVote = editWords = false;
-      if (next.phase === 'reveal') peeked = false;
       if (game) scrollTo(0, 0);
     }
     game = next;
@@ -209,7 +205,6 @@
     // Whoever organizes marks the voice vote, even if they joined too late to play this round.
     const marks = game.phase === 'vote' && game.settings.voiceVote && me.isHost;
     if (!me.role && !marks) return draw('watch', watchView);
-    if (game.phase === 'reveal') return draw('reveal' + game.number, revealView);
     return draw('vote' + host + game.number, voteView);
   }
 
@@ -301,31 +296,22 @@
   function waiting() {
     const left = game.players.filter(p => p.playing && !p.done);
     if (!left.length) return '';
-    const label = { words: 'Empezar con las que hay', reveal: 'Empezar igual', vote: 'Cerrar la votación' }[game.phase];
+    const label = { words: 'Empezar con las que hay', vote: 'Cerrar la votación' }[game.phase];
     return `<p class="center">${left.length === 1 && isMe(left[0].id) ? 'Solo faltás vos.' : `Falta${left.length > 1 ? 'n' : ''} ${esc(list(left.map(p => isMe(p.id) ? 'vos' : p.name)))}.`}</p>`
       + (game.me.isHost ? `<button class="text" data-action="force">${label}</button>` + cancel() : '');
   }
   const cancel = () => '<button class="text" data-action="lobby">Cancelar la ronda</button>';
 
-  function secret(mini) {
+  function secret() {
     const r = game.me.role;
-    return `<div class="secret ${mini ? 'mini' : ''} ${shown ? 'on' : ''}" id="secret" data-action="peek" role="button" tabindex="0" aria-pressed="${shown}">
+    return `<div class="secret ${shown ? 'on' : ''}" id="secret" data-action="peek" role="button" tabindex="0" aria-pressed="${shown}">
       <fig-foil key="secret" ${shown ? 'calm' : ''}></fig-foil>
       <div class="in" ${shown ? '' : 'aria-hidden="true"'}>
         <div class="label">${r.impostor ? 'Sos el' : 'La palabra es'}</div>
         <div class="big">${r.impostor ? 'Impostor' : esc(r.word)}</div>
         ${r.category ? `<div class="label">Categoría: ${esc(r.category)}</div>` : ''}
       </div>
-      <div class="cover"><span>${mini ? 'Ver de nuevo' : 'Tocá para ver'}</span></div></div>`;
-  }
-
-  function revealView() {
-    const k = game.settings.impostors;
-    return frame('Mirá sin que te vean', `
-      <p>${k === 1 ? 'Hay 1 impostor en la mesa.' : `Hay ${k} impostores en la mesa.`}</p>
-      ${secret(false)}
-      ${live('ready', game.me.seen ? '' : `<button class="cut primary" data-action="seen" ${peeked ? '' : 'disabled'}>Ya la vi</button>`)}
-      ${live('wait', game.me.seen ? waiting() : '')}`);
+      <div class="cover"><span>Tocá para ver</span></div></div>`;
   }
 
   function voteView() {
@@ -338,9 +324,10 @@
       return `<div class="card">${choices(game.order.filter(id => !isMe(id)))}<button class="cut" data-action="vote" ${picks.length === k ? '' : 'disabled'}>Votar</button></div>`;
     };
     return frame(title, `
+      ${k > 1 ? `<p>Hay ${k} en la mesa.</p>` : ''}
+      ${game.me.role ? secret() : ''}
       ${live('vote', card())}
-      ${live('wait', voice ? (host ? cancel() : '') : waiting())}
-      ${game.me.role ? secret(true) : ''}`);
+      ${live('wait', voice ? (host ? cancel() : '') : waiting())}`);
   }
 
   const watchView = () => frame('Ronda en juego', `<div class="card"><p style="margin:0">Entrás en la próxima ronda. Mientras tanto, escuchá las pistas.</p></div>
@@ -394,13 +381,12 @@
     share,
     set: el => act('settings', { [el.dataset.key]: JSON.parse(el.dataset.value) }),
     start: () => act('start'),
-    seen: () => { setShown(false); act('seen'); },
     vote: async () => { if (await act('vote', { picks })) { editVote = false; render(); } },
     mark: () => { if (picks.length || confirm('¿No sacaron a nadie?')) act('mark', { picks }); },
     'edit-vote': () => { editVote = true; picks = game.me.vote.slice(); render(); },
     'edit-words': () => { editWords = true; render(); },
     takeover: () => act('takeover'),
-    peek: () => { setShown(!shown); if (!peeked) { peeked = true; render(); } },
+    peek: () => setShown(!shown),
     pick: el => {
       const id = el.dataset.id, k = game.settings.impostors;
       picks = picks.includes(id) ? picks.filter(x => x !== id) : [...picks, id].slice(-k);

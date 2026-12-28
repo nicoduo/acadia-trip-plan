@@ -4,8 +4,8 @@
 //
 // One round:
 //   words   (only with "own words") everyone writes 3 words
-//   reveal  everyone sees the same word; the impostors only see that they are impostors
-//   vote    two laps of clues out loud, in the order people sit (the phones don't
+//   vote    everyone gets the same word; the impostors only see that they are impostors;
+//           two laps of clues out loud, in the order people sit (the phones don't
 //           track turns); then everyone secretly picks as many suspects as there are impostors,
 //           or, with "voice vote", the host marks who the table threw out
 //   result  1 point to each innocent per impostor caught, 2 to each impostor who got away
@@ -44,7 +44,10 @@ function sweep() {
 
 function load() {
   try {
-    for (const g of JSON.parse(fs.readFileSync(DATA_FILE, 'utf8')).games || []) games.set(g.code, g);
+    for (const g of JSON.parse(fs.readFileSync(DATA_FILE, 'utf8')).games || []) {
+      if (g.phase === 'reveal') g.phase = 'vote'; // a phase that no longer exists
+      games.set(g.code, g);
+    }
     sweep();
   } catch (e) {
     if (e.code !== 'ENOENT') console.error('impostor: could not load state:', e.message);
@@ -144,12 +147,11 @@ function deal(g) {
   const { word, category, by } = pickWord(g, impostors);
   const order = shuffle(ids);
   g.number += 1;
-  g.phase = 'reveal';
+  g.phase = 'vote';
   g.round = {
     impostors, word, by,
     category: g.settings.category ? category : null,
     order,
-    seen: [],
     votes: {},
     result: null,
   };
@@ -192,7 +194,6 @@ function finish(g, marked = null) {
 function advance(g) {
   const r = g.round;
   if (g.phase === 'words' && g.players.every(p => p.ready)) deal(g);
-  else if (g.phase === 'reveal' && r.order.every(id => r.seen.includes(id))) g.phase = 'vote';
   else if (g.phase === 'vote' && r.order.every(id => r.votes[id])) finish(g);
 }
 
@@ -230,7 +231,6 @@ function view(g, me) {
       id: p.id, name: p.name, score: p.score, host: p.id === g.hostId,
       playing: r ? r.order.includes(p.id) : true,
       done: g.phase === 'words' ? p.ready
-        : g.phase === 'reveal' ? r.seen.includes(p.id)
         : g.phase === 'vote' ? !!r.votes[p.id] : false,
     })),
     me: null,
@@ -248,7 +248,6 @@ function view(g, me) {
     if (r && r.order.includes(me.id)) {
       const impostor = r.impostors.includes(me.id);
       out.me.role = impostor ? { impostor: true, category: r.category } : { impostor: false, category: r.category, word: r.word };
-      out.me.seen = r.seen.includes(me.id);
       out.me.vote = r.votes[me.id] || null;
     }
   }
@@ -284,11 +283,6 @@ const playerActions = {
     me.ready = true;
     advance(g);
   },
-  seen(g, me) {
-    need(g, 'reveal'); inRound(g, me);
-    if (!g.round.seen.includes(me.id)) g.round.seen.push(me.id);
-    advance(g);
-  },
   vote(g, me, body) {
     need(g, 'vote'); inRound(g, me);
     if (g.settings.voiceVote) throw bad('Esta ronda se vota a viva voz');
@@ -321,8 +315,7 @@ const hostActions = {
     if (g.phase === 'words') {
       if (!g.players.some(p => p.ready)) throw bad('Todavía nadie escribió sus palabras');
       deal(g);
-    } else if (g.phase === 'reveal') g.phase = 'vote';
-    else if (g.phase === 'vote') {
+    } else if (g.phase === 'vote') {
       if (!Object.keys(g.round.votes).length) throw bad('Todavía no votó nadie');
       finish(g);
     }
