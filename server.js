@@ -22,6 +22,11 @@ function page(file) {
 }
 const HOME = page('home/index.html');
 const ACADIA = page('index.html');
+// The shared look of the games (see estilo/README.md).
+const ASSETS = {
+  '/estilo/figurita.css': { ...page('estilo/figurita.css'), type: 'text/css; charset=utf-8' },
+  '/estilo/figurita.js': { ...page('estilo/figurita.js'), type: 'text/javascript; charset=utf-8' },
+};
 
 const server = http.createServer(async (req, res) => {
   const url = (req.url || '/').split('?')[0];
@@ -42,6 +47,7 @@ const server = http.createServer(async (req, res) => {
   // / is the games home; /acadia is the trip plan (its old home, before the games moved in).
   let p;
   if (url === '/' || url === '/index.html') p = HOME;
+  else if (Object.hasOwn(ASSETS, url)) p = ASSETS[url];
   else if (url === '/acadia' || url === '/acadia/') p = ACADIA;
   else {
     res.writeHead(302, { Location: '/' });
@@ -57,7 +63,7 @@ const server = http.createServer(async (req, res) => {
   const body = acceptsGzip ? p.gzipped : p.html;
 
   const headers = {
-    'Content-Type': 'text/html; charset=utf-8',
+    'Content-Type': p.type || 'text/html; charset=utf-8',
     'Content-Length': body.length,
     'Cache-Control': 'public, max-age=300',
     ETag: p.etag,
