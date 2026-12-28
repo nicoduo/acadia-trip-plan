@@ -30,9 +30,8 @@
   button:disabled { opacity: .5; cursor: default; }
   :is(button.text, a, .secret, .opt, .pick):focus-visible { outline: 3px solid currentColor; outline-offset: 3px; border-radius: 24px; }
   label { display: block; font-weight: 700; margin-top: 14px; }
-  input, select { width: 100%; font: inherit; padding: 13px 20px; border-radius: 999px; border: 2px solid var(--ink); background: #fff; color: var(--ink); margin-top: 6px; min-width: 0; }
-  select { appearance: none; padding-right: 44px; background: #fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='10'%3E%3Cpath d='M2 2l6 6 6-6' fill='none' stroke='%2305291f' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") no-repeat right 20px center; }
-  input:focus, select:focus { outline: 3px solid var(--pop); outline-offset: 1px; }
+  input { width: 100%; font: inherit; padding: 13px 20px; border-radius: 999px; border: 2px solid var(--ink); background: #fff; color: var(--ink); margin-top: 6px; min-width: 0; }
+  input:focus { outline: 3px solid var(--pop); outline-offset: 1px; }
   input::placeholder { color: color-mix(in srgb, var(--ink) 70%, #fff); opacity: 1; }
   input.code { text-transform: uppercase; letter-spacing: .12em; font: 900 32px/1.1 var(--title); text-align: center; }
   .codebox { font: 900 72px/1 var(--title); letter-spacing: .04em; text-align: center; padding: 6px 0; }
@@ -67,7 +66,7 @@
   .pick { display: flex; justify-content: space-between; align-items: center; text-align: left; min-height: 56px; margin-top: 8px; padding: 8px 20px; border: 0; border-radius: 999px; background: var(--tint); color: var(--ink); font-weight: 700; overflow-wrap: anywhere; }
   .pick[aria-pressed=true] { background: var(--pop); color: var(--on-pop); }
   .word { font: 900 38px/1.05 var(--title); overflow-wrap: anywhere; }
-  .wordset + .wordset { margin-top: 18px; }
+  .wordset:first-child { margin-top: 0; }
 
   a { color: inherit; text-underline-offset: 4px; }
   .footer { margin-top: 28px; display: flex; flex-wrap: wrap; justify-content: center; gap: 0 8px; font-size: 15px; }
@@ -83,7 +82,6 @@
 <script>
 (() => {
   'use strict';
-  const CATEGORIES = /*CATEGORIES*/[];
   const POLL_MS = 1500;
   const app = document.getElementById('app');
 
@@ -278,11 +276,10 @@
   }
 
   function wordsView() {
-    const cats = game.settings.category, mine = game.me.words;
+    const mine = game.me.words;
     return frame('Escribí 3 palabras', `
       <form class="card" data-form="words">
-        ${[0, 1, 2].map(i => `<div class="wordset"><label ${i ? '' : 'style="margin-top:0"'}>Palabra ${i + 1}<input name="word${i}" maxlength="40" autocomplete="off" value="${esc(mine[i]?.word)}" required></label>
-          ${cats ? `<select name="cat${i}" aria-label="Categoría de la palabra ${i + 1}" required><option value="">Elegí la categoría</option>${CATEGORIES.map(c => `<option ${mine[i]?.category === c ? 'selected' : ''}>${esc(c)}</option>`).join('')}</select>` : ''}</div>`).join('')}
+        ${game.me.slots.map((cat, i) => `<label class="wordset">${cat ? esc(cat) : `Palabra ${i + 1}`}<input name="word${i}" maxlength="40" autocomplete="off" value="${esc(mine[i]?.word)}" required></label>`).join('')}
         <button class="cut primary">Listo</button>
       </form>
       ${live('wait', waiting())}`);
@@ -412,7 +409,7 @@
   const forms = {
     code: f => go(`/impostor/${f.code.value.trim().toUpperCase()}`),
     words: async f => {
-      const words = [0, 1, 2].map(i => ({ word: f[`word${i}`].value, category: f[`cat${i}`]?.value }));
+      const words = [0, 1, 2].map(i => ({ word: f[`word${i}`].value }));
       if (await act('words', { words })) { editWords = false; render(); }
     },
     async create(f) { await enter('', f.name.value); },

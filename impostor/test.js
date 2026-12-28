@@ -4,7 +4,7 @@
 process.env.DATA_DIR = require('fs').mkdtempSync(require('path').join(require('os').tmpdir(), 'impostor-'));
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { route, tally, games, BUILT_IN } = require('./impostor.js');
+const { route, tally, games, BUILT_IN, CATEGORIES } = require('./impostor.js');
 
 function room(n, settings = {}) {
   const first = route('POST', [], '', { name: 'J0' });
@@ -68,17 +68,23 @@ test('own words: 3 each, before every round, and never one the impostor wrote', 
   for (let n = 0; n < 60; n++) {
     const r = room(3, { ownWords: true, category: true });
     r.act(0, 'start');
-    const mine = i => ({ words: [0, 1, 2].map(k => ({ word: `w${i}${k}`, category: 'Animales' })) });
+    const mine = i => ({ words: [0, 1, 2].map(k => ({ word: `w${i}${k}`, category: 'Elegida a mano' })) });
     assert.throws(() => r.act(0, 'words', { words: mine(0).words.slice(1) }), /3 palabras/);
-    assert.throws(() => r.act(0, 'words', { words: [{ word: 'a' }, { word: 'b' }, { word: 'c' }] }), /categor/);
+    const slots = r.g.players.map(p => p.slots);
+    for (const s of slots) { assert.equal(new Set(s).size, 3); assert.ok(s.every(c => CATEGORIES.includes(c))); }
     r.all(i => r.act(i, 'words', mine(i)));
     assert.equal(r.g.phase, 'vote');
     assert.ok(!r.g.round.impostors.includes(r.g.round.by));
-    assert.equal(r.g.round.category, 'Animales');
+    const [, author, k] = r.g.round.word;
+    assert.equal(r.g.round.category, slots[author][k]);
       r.all(i => r.act(i, 'vote', { picks: [r.id((i + 1) % 3)] }));
     r.act(0, 'start');
     assert.equal(r.g.phase, 'words');
-    assert.ok(r.g.players.every(p => !p.ready));
+    assert.ok(r.g.players.every(p => !p.ready && new Set(p.slots).size === 3));
+    // What was left over keeps its category; only the word played gets a new one.
+    for (const p of r.g.players) p.words.forEach((w, x) => assert.equal(w.category, p.slots[x]));
+    const late = route('POST', [r.code, 'join'], '', { name: 'Tarde' }).view;
+    assert.equal(late.me.slots.length, 3);
   }
 });
 

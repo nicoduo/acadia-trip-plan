@@ -3,7 +3,8 @@
 // El Impostor: a party game for phones. UI strings are Spanish. Zero dependencies.
 //
 // One round:
-//   words   (only with "own words") everyone writes 3 words
+//   words   (only with "own words") everyone writes 3 words, each for a category drawn at random
+//           when the category is shown
 //   vote    everyone gets the same word; the impostors only see that they are impostors;
 //           two laps of clues out loud, in the order people sit (the phones don't
 //           track turns); then everyone secretly picks as many suspects as there are impostors,
@@ -26,8 +27,7 @@ const GAME_TTL_MS = 7 * 24 * 60 * 60 * 1000;
 const HOST_AWAY_MS = 45 * 1000;
 const MAX_PLAYERS = 30;
 const OWN_WORDS = 3;
-const OTHER = 'Otra cosa';
-const CATEGORIES = [...Object.keys(WORDS), OTHER];
+const CATEGORIES = Object.keys(WORDS);
 const BUILT_IN = Object.entries(WORDS).flatMap(([category, list]) => list.map(word => ({ word, category })));
 
 // Impostors must always be a minority: 3 players for 1, 5 for 2, 7 for 3.
@@ -46,6 +46,7 @@ function load() {
   try {
     for (const g of JSON.parse(fs.readFileSync(DATA_FILE, 'utf8')).games || []) {
       if (g.phase === 'reveal') g.phase = 'vote'; // a phase that no longer exists
+      if (g.phase === 'words') for (const p of g.players) if (!p.slots) prepareWords(g, p);
       games.set(g.code, g);
     }
     sweep();
@@ -110,6 +111,17 @@ function toLobby(g, notice = null) {
   g.notice = notice;
 }
 
+// Each of a player's words gets a category at random (null when the category is off).
+// Words left over from earlier rounds stay as a draft, with the category they were written for.
+function prepareWords(g, p) {
+  p.ready = false;
+  if (!g.settings.category) { p.slots = Array(OWN_WORDS).fill(null); return; }
+  p.words = p.words.filter(w => CATEGORIES.includes(w.category));
+  const kept = p.words.map(w => w.category);
+  const fresh = shuffle(CATEGORIES.filter(c => !kept.includes(c)));
+  p.slots = [...kept, ...fresh].slice(0, OWN_WORDS);
+}
+
 function begin(g) {
   const need = minPlayers(g.settings.impostors);
   if (g.players.length < need) throw bad(`Con esa cantidad de impostores hacen falta al menos ${need} jugadores`);
@@ -117,7 +129,7 @@ function begin(g) {
   g.round = null;
   if (g.settings.ownWords) {
     g.phase = 'words';
-    for (const p of g.players) p.ready = false;
+    for (const p of g.players) prepareWords(g, p);
   } else deal(g);
 }
 
@@ -244,7 +256,7 @@ function view(g, me) {
   if (me) {
     out.me = { id: me.id, name: me.name, isHost: me.id === g.hostId };
     if (me.id !== g.hostId && host && Date.now() - host.seenAt > HOST_AWAY_MS) out.hostAway = host.name;
-    if (g.phase === 'words') { out.me.words = me.words; out.me.ready = me.ready; }
+    if (g.phase === 'words') { out.me.words = me.words; out.me.slots = me.slots; out.me.ready = me.ready; }
     if (r && r.order.includes(me.id)) {
       const impostor = r.impostors.includes(me.id);
       out.me.role = impostor ? { impostor: true, category: r.category } : { impostor: false, category: r.category, word: r.word };
@@ -262,6 +274,7 @@ function addPlayer(g, rawName, key) {
   if (g.players.some(p => same(p.name, name))) throw bad('Ya hay alguien con ese nombre, agregá una inicial');
   if (g.players.length >= MAX_PLAYERS) throw bad('La sala está llena');
   const p = { id: token(6), token: token(), name, score: 0, joinKey: clean(key, 64) || null, words: [], ready: false, seenAt: Date.now() };
+  if (g.phase === 'words') prepareWords(g, p);
   g.players.push(p);
   return p;
 }
@@ -272,13 +285,12 @@ const inRound = (g, me) => { if (!g.round.order.includes(me.id)) throw bad('Entr
 const playerActions = {
   words(g, me, body) {
     need(g, 'words');
-    const list = (Array.isArray(body.words) ? body.words : []).slice(0, OWN_WORDS).map(w => ({
+    const list = (Array.isArray(body.words) ? body.words : []).slice(0, OWN_WORDS).map((w, i) => ({
       word: clean(w && w.word, 40),
-      category: CATEGORIES.includes(w && w.category) ? w.category : null,
+      category: me.slots[i],
     }));
     if (list.length < OWN_WORDS || list.some(w => !w.word)) throw bad(`Escribí ${OWN_WORDS} palabras`);
     if (list.some((w, i) => list.slice(0, i).some(o => same(o.word, w.word)))) throw bad('Repetiste una palabra');
-    if (g.settings.category && list.some(w => !w.category)) throw bad('Elegí la categoría de cada palabra');
     me.words = list;
     me.ready = true;
     advance(g);
@@ -403,8 +415,7 @@ async function readJson(req) {
   return body && typeof body === 'object' ? body : {};
 }
 
-const PAGE = Buffer.from(fs.readFileSync(path.join(__dirname, 'index.html'), 'utf8')
-  .replace('/*CATEGORIES*/[]', () => JSON.stringify(CATEGORIES)));
+const PAGE = fs.readFileSync(path.join(__dirname, 'index.html'));
 const PAGE_ETAG = '"' + crypto.createHash('sha1').update(PAGE).digest('hex').slice(0, 16) + '"';
 
 function servePage(req, res) {
@@ -440,4 +451,4 @@ async function handle(req, res) {
 
 load();
 
-module.exports = { handle, route, tally, games, BUILT_IN };
+module.exports = { handle, route, tally, games, BUILT_IN, CATEGORIES };

@@ -73,7 +73,7 @@ loud.
 - **Options (host, in the lobby):** 1, 2 or 3 impostors (at least 3, 5 or 7 players); show the
   category, to the impostor too; vote on the phones (secret) or out loud, where the host marks who
   was thrown out; play with your own words. With own words everyone enters 3 before
-  each round (unused ones come prefilled) and one is drawn, never one the impostor wrote unless
+  each round (unused ones come prefilled; with the category on, each word is for a category drawn at random) and one is drawn, never one the impostor wrote unless
   there is no other.
 - **If someone vanishes:** the host can go on without them or remove them, and if the host's page is
   away for 45 seconds anyone can take over. Latecomers join in the next round.
