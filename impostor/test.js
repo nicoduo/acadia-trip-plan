@@ -101,6 +101,26 @@ test('impostors are a minority, and votes match their number', () => {
   assert.throws(() => r.act(1, 'vote', { picks: [r.id(0), r.id(2)] }));
 });
 
+test('voice vote: the host marks who was thrown out', () => {
+  for (const marked of [2, 1, 0]) {
+    const r = room(5, { impostors: 2, voiceVote: true });
+    r.act(0, 'start');
+    toVote(r);
+    const bad = impostorsOf(r);
+    assert.throws(() => r.act(1, 'vote', { picks: bad.map(r.id) }), /viva voz/);
+    assert.throws(() => r.act(1, 'mark', { picks: [] }), /organiza/);
+    assert.throws(() => r.act(0, 'mark', { picks: [0, 1, 2].map(r.id) }), /Revisá/);
+    assert.throws(() => r.act(0, 'mark', { picks: ['nadie'] }), /Revisá/);
+    r.act(0, 'mark', { picks: bad.slice(0, marked).map(r.id) });
+    assert.equal(r.g.phase, 'result');
+    r.all(i => assert.equal(r.g.players[i].score, !bad.includes(i) ? marked : bad.indexOf(i) < marked ? 0 : 2));
+  }
+  const r = room(3);
+  r.act(0, 'start');
+  toVote(r);
+  assert.throws(() => r.act(0, 'mark', { picks: [r.id(1)] }), /celular/);
+});
+
 test('someone leaving mid-round', () => {
   const r = room(5);
   r.act(0, 'start');

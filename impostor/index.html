@@ -71,9 +71,6 @@
   .word { font: 900 38px/1.05 var(--title); overflow-wrap: anywhere; }
   .wordset + .wordset { margin-top: 18px; }
 
-  dialog { border: 0; border-radius: 36px; background: var(--paper); color: var(--ink); --soft: var(--soft-ink); padding: 26px 22px; width: min(480px, calc(100vw - 32px)); max-height: 86dvh; overflow-y: auto; }
-  dialog::backdrop { background: rgb(5 41 31 / .72); }
-  dialog ol { padding-left: 22px; margin: 10px 0; } dialog li { display: list-item; min-height: 0; border: 0 !important; font-weight: 400; padding: 5px 0; }
   a { color: inherit; text-underline-offset: 4px; }
   .footer { margin-top: 28px; display: flex; flex-wrap: wrap; justify-content: center; gap: 0 8px; font-size: 15px; }
   .footer a { padding: 11px 5px; }
@@ -84,19 +81,6 @@
 <body>
 <main id="app"></main>
 <div class="toast" id="toast" role="status"></div>
-<dialog id="rules" aria-labelledby="rulesTitle">
-  <h2 id="rulesTitle" tabindex="-1" autofocus style="outline:0">Cómo se juega</h2>
-  <ol>
-    <li>Cada uno entra desde su celular. Todos reciben la misma palabra, menos el impostor, que solo ve que es el impostor.</li>
-    <li>Den dos vueltas, en el orden en que están sentados. En tu turno decís en voz alta una palabra relacionada con la secreta. Ni tan obvia que se la regales al impostor, ni tan rara que sospechen de vos.</li>
-    <li>El impostor escucha a los demás y disimula.</li>
-    <li>Discuten y votan en secreto, cada uno desde su celular. Queda descubierto el más votado. Si hay empate en ese lugar, nadie de los empatados queda descubierto.</li>
-    <li>Si lo descubren, cada uno de los demás suma 1 punto. Si se escapa, el impostor suma 2.</li>
-  </ol>
-  <p><b>Con 2 o 3 impostores</b> cada uno vota a esa cantidad de personas y los puntos se cuentan por cada impostor. Los impostores no saben quiénes son los otros.</p>
-  <p><b>Con palabras propias</b> cada uno escribe 3 antes de cada ronda y se sortea una. Nunca sale una palabra escrita por el impostor, salvo que no haya otra.</p>
-  <button class="cut" data-action="close-rules">Entendido</button>
-</dialog>
 
 <script>
 (() => {
@@ -104,7 +88,6 @@
   const CATEGORIES = /*CATEGORIES*/[];
   const POLL_MS = 1500;
   const app = document.getElementById('app');
-  const rules = document.getElementById('rules');
 
   let code = null, token = null, game = null, missing = false, offline = false;
   let shown = false;     // the secret is uncovered right now
@@ -152,6 +135,7 @@
       if (game) scrollTo(0, 0);
     }
     game = next;
+    if (game.phase === 'vote') picks = picks.filter(id => game.order.includes(id)); // someone may have left
   }
 
   async function refresh() {
@@ -198,7 +182,7 @@
     screen = id;
   }
 
-  const footer = () => `<div class="footer"><a href="#" data-action="rules">Cómo se juega</a><a href="/">Todos los juegos</a>${game?.me ? `<a href="#" data-action="leave">Salir de la sala</a>` : ''}</div>`;
+  const footer = () => `<div class="footer"><a href="/">Todos los juegos</a>${game?.me ? `<a href="#" data-action="leave">Salir de la sala</a>` : ''}</div>`;
 
   const frame = (title, inner) => `
     <div class="top"><span>El Impostor</span>${live('top', `Sala ${esc(code)}${game.number && game.phase !== 'lobby' ? ` · Ronda ${game.number + (game.phase === 'words' ? 1 : 0)}` : ''}`)}</div>
@@ -219,9 +203,11 @@
     if (game.phase === 'lobby') return draw('lobby' + host, lobbyView);
     if (game.phase === 'words') return me.ready && !editWords ? draw('wordsdone' + host, wordsDoneView) : draw('words' + game.settings.category, wordsView);
     if (game.phase === 'result') return draw('result' + host + game.number, resultView);
-    if (!me.role) return draw('watch', watchView);
+    // Whoever organizes marks the voice vote, even if they joined too late to play this round.
+    const marks = game.phase === 'vote' && game.settings.voiceVote && me.isHost;
+    if (!me.role && !marks) return draw('watch', watchView);
     if (game.phase === 'reveal') return draw('reveal' + game.number, revealView);
-    return draw('vote' + game.number, voteView);
+    return draw('vote' + host + game.number, voteView);
   }
 
   // ---------- screens ----------
@@ -229,7 +215,7 @@
     return `
       <fig-seal class="hero" a="face" b="impostor"></fig-seal>
       <h1>El Impostor</h1>
-      <p>Todos reciben la misma palabra, menos uno. Den pistas, escuchen bien y descubran quién está improvisando.</p>
+      <p>Todos reciben la misma palabra, menos uno.</p>
       <form class="card" data-form="create">
         <h2>Crear una sala</h2>
         <label>Tu nombre<input name="name" maxlength="20" autocomplete="given-name" required></label>
@@ -267,13 +253,15 @@
     if (!host) return `<h2>Opciones</h2><ul>
       <li><span>Impostores</span><span class="tag">${s.impostors}</span></li>
       <li><span>Mostrar la categoría</span><span class="tag">${s.category ? 'Sí' : 'No'}</span></li>
-      <li><span>Palabras</span><span class="tag">${s.ownWords ? 'Las nuestras' : 'Del juego'}</span></li></ul>`;
+      <li><span>Palabras</span><span class="tag">${s.ownWords ? 'Las nuestras' : 'Del juego'}</span></li>
+      <li><span>Votación</span><span class="tag">${s.voiceVote ? 'A viva voz' : 'En el celu'}</span></li></ul>`;
     const row = (key, title, help, options) => `<div class="set"><b>${title}</b>${help ? `<span class="small soft">${help}</span>` : ''}
       <div class="opts" role="group" aria-label="${title}">${options.map(([v, label]) => `<button class="opt" data-action="set" data-key="${key}" data-value="${v}" aria-pressed="${s[key] === v}">${label}</button>`).join('')}</div></div>`;
     return `<h2>Opciones</h2>
       ${row('impostors', 'Cantidad de impostores', s.impostors > 1 ? `Hacen falta ${game.min} jugadores o más.` : '', [[1, '1'], [2, '2'], [3, '3']])}
       ${row('category', 'Mostrar la categoría', 'El impostor también la ve.', [[false, 'No'], [true, 'Sí']])}
-      ${row('ownWords', 'Palabras', 'Con las propias, cada uno escribe 3 antes de cada ronda.', [[false, 'Del juego'], [true, 'Las nuestras']])}`;
+      ${row('ownWords', 'Palabras', 'Con las propias, cada uno escribe 3 antes de cada ronda.', [[false, 'Del juego'], [true, 'Las nuestras']])}
+      ${row('voiceVote', 'Votación', 'A viva voz, quien organiza marca a quién sacaron.', [[false, 'En el celu'], [true, 'A viva voz']])}`;
   }
 
   function startButton(label) {
@@ -294,7 +282,6 @@
   function wordsView() {
     const cats = game.settings.category, mine = game.me.words;
     return frame('Escribí 3 palabras', `
-      <p>Se sortea una entre las de todos. Que la conozca cualquiera de la mesa.</p>
       <form class="card" data-form="words">
         ${[0, 1, 2].map(i => `<div class="wordset"><label ${i ? '' : 'style="margin-top:0"'}>Palabra ${i + 1}<input name="word${i}" maxlength="40" autocomplete="off" value="${esc(mine[i]?.word)}" required></label>
           ${cats ? `<select name="cat${i}" aria-label="Categoría de la palabra ${i + 1}" required><option value="">Elegí la categoría</option>${CATEGORIES.map(c => `<option ${mine[i]?.category === c ? 'selected' : ''}>${esc(c)}</option>`).join('')}</select>` : ''}</div>`).join('')}
@@ -332,23 +319,25 @@
   function revealView() {
     const k = game.settings.impostors;
     return frame('Mirá sin que te vean', `
-      <p>${k === 1 ? 'Hay 1 impostor en la mesa.' : `Hay ${k} impostores en la mesa.`} Tocá otra vez para tapar.</p>
+      <p>${k === 1 ? 'Hay 1 impostor en la mesa.' : `Hay ${k} impostores en la mesa.`}</p>
       ${secret(false)}
       ${live('ready', game.me.seen ? '' : `<button class="cut primary" data-action="seen" ${peeked ? '' : 'disabled'}>Ya la vi</button>`)}
       ${live('wait', game.me.seen ? waiting() : '')}`);
   }
 
   function voteView() {
-    const k = game.settings.impostors, voted = game.me.vote && !editVote;
-    const others = game.order.filter(id => !isMe(id));
-    return frame(k === 1 ? '¿Quién es el impostor?' : '¿Quiénes son los impostores?', `
-      ${live('vote', voted
-        ? `<div class="card"><p style="margin-top:0">Votaste a <b>${esc(list(game.me.vote.map(nameOf)))}</b>.</p><button class="text" data-action="edit-vote">Cambiar mi voto</button></div>`
-        : `<p>Den dos vueltas en ronda: cada uno dice una palabra relacionada. Después discutan y voten. Nadie ve tu voto hasta el final.${k > 1 ? ` Elegí a ${k}.` : ''}</p><div class="card">
-          ${others.map(id => `<button class="pick" data-action="pick" data-id="${id}" aria-pressed="${picks.includes(id)}">${esc(nameOf(id))}</button>`).join('')}
-          <button class="cut" data-action="vote" ${picks.length === k ? '' : 'disabled'}>Votar</button></div>`)}
-      ${live('wait', waiting())}
-      ${secret(true)}`);
+    const k = game.settings.impostors, voice = game.settings.voiceVote, host = game.me.isHost;
+    const title = voice && host ? '¿A quién sacaron?' : k === 1 ? '¿Quién es el impostor?' : '¿Quiénes son los impostores?';
+    const choices = ids => ids.map(id => `<button class="pick" data-action="pick" data-id="${id}" aria-pressed="${picks.includes(id)}">${esc(nameOf(id))}</button>`).join('');
+    const card = () => {
+      if (voice) return host ? `<div class="card">${choices(game.order)}<button class="cut" data-action="mark">${picks.length ? 'Ver el resultado' : 'No sacaron a nadie'}</button></div>` : '';
+      if (game.me.vote && !editVote) return `<div class="card"><p style="margin-top:0">Votaste a <b>${esc(list(game.me.vote.map(nameOf)))}</b>.</p><button class="text" data-action="edit-vote">Cambiar mi voto</button></div>`;
+      return `<div class="card">${choices(game.order.filter(id => !isMe(id)))}<button class="cut" data-action="vote" ${picks.length === k ? '' : 'disabled'}>Votar</button></div>`;
+    };
+    return frame(title, `
+      ${live('vote', card())}
+      ${live('wait', voice ? (host ? cancel() : '') : waiting())}
+      ${game.me.role ? secret(true) : ''}`);
   }
 
   const watchView = () => frame('Ronda en juego', `<div class="card"><p style="margin:0">Entrás en la próxima ronda. Mientras tanto, escuchá las pistas.</p></div>
@@ -367,10 +356,11 @@
         <fig-seal style="width:58%;margin:0 auto 10px" a="face" b="impostor" flip key="result"></fig-seal>
         <b>${k === 1 ? 'El impostor era' : 'Los impostores eran'}</b><div class="word">${names(r.impostors)}</div>
         <p>La palabra era <b>${esc(r.word)}</b>${r.category ? ` (${esc(r.category)})` : ''}${r.by && nameOf(r.by) ? `, escrita por ${esc(nameOf(r.by))}` : ''}.</p>
+        ${game.settings.voiceVote ? `<p>${r.accused.length ? `Sacaron a <b>${names(r.accused)}</b>.` : 'No sacaron a nadie.'}</p>` : ''}
         <p>${out ? `${plural(out, 'punto', 'puntos')} para cada uno de los demás.` : ''} ${free.length ? `2 puntos para ${free.length > 1 ? 'cada uno: ' : ''}${names(free)}.` : ''}</p>
       </div>
-      <div class="card"><h2>Votos</h2>${ranked.length ? `<ul>${ranked.map(id => `<li><span>${esc(nameOf(id))}<br><span class="small soft">${plural(r.counts[id], 'voto', 'votos')}: ${names(voters(id))}</span></span>${r.impostors.includes(id) ? '<span class="tag ink">Impostor</span>' : ''}</li>`).join('')}</ul>` : '<p>Nadie votó.</p>'}
-        ${r.tied.length ? `<p class="small soft">${names(r.tied)} empataron, así que ninguno quedó descubierto.</p>` : ''}</div>
+      ${game.settings.voiceVote ? '' : `<div class="card"><h2>Votos</h2>${ranked.length ? `<ul>${ranked.map(id => `<li><span>${esc(nameOf(id))}<br><span class="small soft">${plural(r.counts[id], 'voto', 'votos')}: ${names(voters(id))}</span></span>${r.impostors.includes(id) ? '<span class="tag ink">Impostor</span>' : ''}</li>`).join('')}</ul>` : '<p>Nadie votó.</p>'}
+        ${r.tied.length ? `<p class="small soft">${names(r.tied)} empataron, así que ninguno quedó descubierto.</p>` : ''}</div>`}
       <div class="card">${live('players', scoreboard('Puntos', game.me.isHost))}</div>
       ${live('go', game.me.isHost ? startButton('Otra ronda') + '<button class="text" data-action="lobby">Volver a la sala y cambiar opciones</button>'
         : `<p class="center">Esperando a que ${esc(game.players.find(p => p.host).name)} siga.</p>`)}`);
@@ -397,14 +387,13 @@
   }
 
   const actions = {
-    rules: () => rules.showModal(),
-    'close-rules': () => rules.close(),
     home: () => go('/impostor'),
     share,
     set: el => act('settings', { [el.dataset.key]: JSON.parse(el.dataset.value) }),
     start: () => act('start'),
     seen: () => { setShown(false); act('seen'); },
     vote: async () => { if (await act('vote', { picks })) { editVote = false; render(); } },
+    mark: () => { if (picks.length || confirm('¿No sacaron a nadie?')) act('mark', { picks }); },
     'edit-vote': () => { editVote = true; picks = game.me.vote.slice(); render(); },
     'edit-words': () => { editWords = true; render(); },
     takeover: () => act('takeover'),

@@ -64,13 +64,15 @@ you want games to survive redeploys; without one they survive restarts but not n
 
 Everyone gets the same word on their phone, except the impostor, who only sees that they are the
 impostor. Players say a related word out loud, twice around in the order they sit (the phones don't
-track turns), then vote in secret.
+track turns), then vote, on their phones or out
+loud.
 
 - **Points:** impostor caught, 1 point to everyone else. Impostor gets away, 2 points to them. With
   2 or 3 impostors each player votes for that many people and points count per impostor. A tie for
   the last place catches nobody in the tie.
 - **Options (host, in the lobby):** 1, 2 or 3 impostors (at least 3, 5 or 7 players); show the
-  category, to the impostor too; play with your own words. With own words everyone enters 3 before
+  category, to the impostor too; vote on the phones (secret) or out loud, where the host marks who
+  was thrown out; play with your own words. With own words everyone enters 3 before
   each round (unused ones come prefilled) and one is drawn, never one the impostor wrote unless
   there is no other.
 - **If someone vanishes:** the host can go on without them or remove them, and if the host's page is

@@ -6,7 +6,8 @@
 //   words   (only with "own words") everyone writes 3 words
 //   reveal  everyone sees the same word; the impostors only see that they are impostors
 //   vote    two laps of clues out loud, in the order people sit (the phones don't
-//           track turns); then everyone secretly picks as many suspects as there are impostors
+//           track turns); then everyone secretly picks as many suspects as there are impostors,
+//           or, with "voice vote", the host marks who the table threw out
 //   result  1 point to each innocent per impostor caught, 2 to each impostor who got away
 //
 // view() is the only thing sent to phones. It must never tell a player who the
@@ -172,9 +173,10 @@ function tally(round) {
   return { counts, accused, tied };
 }
 
-function finish(g) {
+// `marked` is who the host says the table threw out; without it, the phones' votes decide.
+function finish(g, marked = null) {
   const r = g.round;
-  const { counts, accused, tied } = tally(r);
+  const { counts, accused, tied } = marked ? { counts: {}, accused: marked, tied: [] } : tally(r);
   const caught = r.impostors.filter(id => accused.includes(id));
   const points = {};
   for (const id of r.order) {
@@ -289,6 +291,7 @@ const playerActions = {
   },
   vote(g, me, body) {
     need(g, 'vote'); inRound(g, me);
+    if (g.settings.voiceVote) throw bad('Esta ronda se vota a viva voz');
     const picks = [...new Set(Array.isArray(body.picks) ? body.picks : [])];
     const n = g.round.impostors.length;
     if (picks.length !== n || picks.some(id => id === me.id || !g.round.order.includes(id))) {
@@ -309,7 +312,7 @@ const hostActions = {
   settings(g, me, body) {
     need(g, 'lobby');
     if ([1, 2, 3].includes(body.impostors)) g.settings.impostors = body.impostors;
-    for (const k of ['category', 'ownWords']) if (typeof body[k] === 'boolean') g.settings[k] = body[k];
+    for (const k of ['category', 'ownWords', 'voiceVote']) if (typeof body[k] === 'boolean') g.settings[k] = body[k];
   },
   start(g) { need(g, 'lobby', 'result'); begin(g); },
   // Go on without whoever is missing.
@@ -323,6 +326,14 @@ const hostActions = {
       if (!Object.keys(g.round.votes).length) throw bad('Todavía no votó nadie');
       finish(g);
     }
+  },
+  // Voice vote: who the table threw out. Fewer than the impostors, or nobody, is fine.
+  mark(g, me, body) {
+    need(g, 'vote');
+    if (!g.settings.voiceVote) throw bad('Esta ronda se vota en el celular');
+    const picks = [...new Set(Array.isArray(body.picks) ? body.picks : [])];
+    if (picks.length > g.round.impostors.length || picks.some(id => !g.round.order.includes(id))) throw bad('Revisá a quién marcaste');
+    finish(g, picks);
   },
   lobby(g) { toLobby(g); },
   reset(g) { need(g, 'lobby'); g.number = 0; for (const p of g.players) p.score = 0; },
@@ -338,7 +349,7 @@ function route(method, parts, bearer, body) {
     sweep();
     const g = {
       code: newCode(), rev: 0, phase: 'lobby', number: 0, notice: null, hostId: null, players: [], used: [], round: null,
-      settings: { impostors: 1, category: false, ownWords: false }, updatedAt: Date.now(),
+      settings: { impostors: 1, category: false, ownWords: false, voiceVote: false }, updatedAt: Date.now(),
     };
     const me = addPlayer(g, body.name);
     g.hostId = me.id;
