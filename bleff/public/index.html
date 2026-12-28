@@ -1,0 +1,1112 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#1c1b33">
+<title>Bleff</title>
+<style>
+  :root {
+    --bg: #1c1b33;
+    --bg2: #26254a;
+    --card: #fff8ec;
+    --card2: #f3e9d6;
+    --ink: #221f33;
+    --muted: #6d6880;
+    --muted-on-dark: #a9a5c6;
+    --accent: #f5a63b;
+    --accent-ink: #3b2600;
+    --ok: #2f9e6a;
+    --bad: #d6455d;
+    --real: #e4f7ec;
+    --real-ink: #176a44;
+    --radius: 18px;
+    --shadow: 0 10px 30px rgba(0,0,0,.25);
+    font-size: 17px;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; min-height: 100%; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    background: radial-gradient(1200px 600px at 50% -10%, #35336a 0%, var(--bg) 60%);
+    color: #fff;
+    -webkit-text-size-adjust: 100%;
+    padding-bottom: env(safe-area-inset-bottom);
+  }
+  #app { max-width: 560px; margin: 0 auto; padding: 14px 14px 40px; }
+
+  header { display: flex; align-items: center; gap: 10px; padding: 6px 2px 14px; }
+  .logo { font-weight: 900; font-size: 1.5rem; letter-spacing: -.02em; }
+  .logo span { color: var(--accent); }
+  .spacer { flex: 1; }
+  .codepill {
+    background: var(--bg2); border: 1px solid rgba(255,255,255,.12); border-radius: 999px; color: #fff;
+    padding: 6px 12px; font-weight: 700; letter-spacing: .12em; font-size: .95rem; width: auto; margin: 0; font-family: inherit;
+  }
+  .codepill::after { content: ' ▾'; letter-spacing: 0; opacity: .6; }
+  .stock { font-weight: 800; font-size: .95rem; margin-right: 10px; white-space: nowrap; }
+  .stock.empty { opacity: .45; }
+  .menu { position: absolute; right: 16px; top: 58px; z-index: 40; background: #fff; color: var(--ink); border-radius: 14px;
+    box-shadow: 0 12px 40px rgba(0,0,0,.4); padding: 6px; min-width: 220px; display: none; }
+  .menu.open { display: block; }
+  .menu button { display: block; width: 100%; text-align: left; margin: 0; padding: 12px 14px; border-radius: 10px; background: none; color: var(--ink); font-size: 1rem; }
+  .menu button:active { background: #f1ebdd; }
+  .menu .sep { height: 1px; background: #eee5d3; margin: 4px 6px; }
+  .menu .small { padding: 8px 14px 4px; }
+  header { position: relative; }
+  .dot { width: 10px; height: 10px; border-radius: 50%; background: var(--bad); display: inline-block; }
+  .dot.on { background: var(--ok); }
+
+  .card {
+    background: var(--card); color: var(--ink); border-radius: var(--radius);
+    padding: 18px; margin-bottom: 14px; box-shadow: var(--shadow);
+  }
+  .card.soft { background: var(--card2); box-shadow: none; }
+  .card.dark { background: var(--bg2); color: #fff; box-shadow: none; border: 1px solid rgba(255,255,255,.1); }
+  h1, h2, h3 { margin: 0 0 10px; line-height: 1.2; }
+  h1 { font-size: 1.6rem; } h2 { font-size: 1.25rem; } h3 { font-size: 1.05rem; }
+  p { margin: 0 0 10px; line-height: 1.45; }
+  .muted { color: var(--muted); }
+  .dark .muted { color: var(--muted-on-dark); }
+  .small { font-size: .88rem; }
+  .center { text-align: center; }
+
+  label { display: block; font-weight: 700; font-size: .9rem; margin: 10px 0 6px; }
+  input, textarea, select {
+    width: 100%; font: inherit; font-size: 1.05rem; padding: 12px 14px; border-radius: 12px;
+    border: 2px solid #d9cfb9; background: #fff; color: var(--ink); outline: none;
+  }
+  input:focus, textarea:focus { border-color: var(--accent); }
+  textarea { min-height: 120px; resize: vertical; line-height: 1.4; }
+  input.code { text-transform: uppercase; letter-spacing: .3em; font-weight: 800; text-align: center; font-size: 1.4rem; }
+
+  button {
+    font: inherit; font-weight: 800; border: 0; border-radius: 14px; padding: 14px 18px;
+    cursor: pointer; width: 100%; margin-top: 10px; -webkit-tap-highlight-color: transparent;
+    transition: transform .05s ease, filter .15s ease;
+  }
+  button:active { transform: scale(.985); }
+  button:disabled { opacity: .45; cursor: default; }
+  .btn-primary { background: var(--accent); color: var(--accent-ink); }
+  .btn-secondary { background: #e9dfca; color: var(--ink); }
+  .dark .btn-secondary { background: rgba(255,255,255,.1); color: #fff; }
+  .btn-ghost { background: transparent; color: var(--muted); font-weight: 600; padding: 10px; }
+  .dark .btn-ghost { color: var(--muted-on-dark); }
+  .btn-danger { background: transparent; color: var(--bad); font-weight: 700; }
+  .btn-sm { width: auto; padding: 8px 12px; font-size: .85rem; margin: 0; border-radius: 10px; }
+  .row { display: flex; gap: 10px; align-items: center; }
+  .row > * { margin-top: 0; }
+
+  .word {
+    font-family: Georgia, "Times New Roman", serif; font-style: italic; font-weight: 700;
+    font-size: 2.3rem; line-height: 1.1; letter-spacing: -.01em; word-break: break-word;
+  }
+  .wtype { font-size: .95rem; color: var(--muted); font-style: normal; margin-left: .35em; font-family: inherit; font-weight: 600; }
+  .def { font-family: Georgia, "Times New Roman", serif; font-size: 1.1rem; line-height: 1.45; }
+
+  .players { display: flex; flex-wrap: wrap; gap: 8px; margin: 2px 0 14px; }
+  .chip {
+    display: inline-flex; align-items: center; gap: 6px; background: var(--bg2); border-radius: 999px;
+    padding: 6px 12px 6px 8px; font-size: .9rem; border: 1px solid rgba(255,255,255,.1);
+  }
+  .chip .dot { width: 8px; height: 8px; }
+  .chip .score { background: rgba(255,255,255,.12); border-radius: 999px; padding: 1px 7px; font-weight: 800; font-size: .8rem; }
+  .chip.host { border-color: var(--accent); }
+  .chip .tag { font-size: .7rem; text-transform: uppercase; letter-spacing: .06em; color: var(--accent); font-weight: 800; }
+  .chip.done { border-color: var(--ok); }
+
+  ul.list { list-style: none; padding: 0; margin: 0; }
+  ul.list li { display: flex; align-items: center; gap: 10px; padding: 10px 0; border-bottom: 1px solid rgba(0,0,0,.07); }
+  ul.list li:last-child { border-bottom: 0; }
+  ul.list .name { flex: 1; font-weight: 700; }
+
+  .opt {
+    display: block; width: 100%; text-align: left; background: #fff; color: var(--ink); border: 2px solid #e2d9c4;
+    border-radius: 14px; padding: 14px; margin-top: 10px; font-weight: 500; line-height: 1.4; position: relative;
+  }
+  .opt .num {
+    display: inline-flex; width: 26px; height: 26px; border-radius: 50%; background: var(--bg2); color: #fff;
+    align-items: center; justify-content: center; font-weight: 800; font-size: .85rem; margin-right: 8px; flex: none;
+  }
+  .opt .txt { font-family: Georgia, "Times New Roman", serif; font-size: 1.05rem; }
+  .opt.selected { border-color: var(--accent); background: #fff4e0; }
+  .opt.mine { opacity: .6; }
+  .opt.real { border-color: var(--ok); background: var(--real); }
+  .opt .meta { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-top: 8px; font-size: .85rem; color: var(--muted); }
+  .opt .badge { background: var(--real-ink); color: #fff; border-radius: 999px; padding: 2px 9px; font-weight: 800; font-size: .75rem; }
+  .opt .badge.author { background: var(--bg2); }
+  .opt .pts { margin-left: auto; font-weight: 900; color: var(--ok); font-size: 1.05rem; }
+  .opt .who { margin-top: 10px; padding-top: 8px; border-top: 1px dashed rgba(0,0,0,.12); font-size: .9rem; color: var(--muted); line-height: 1.5; }
+  .opt .who b { color: var(--ink); }
+  .opt .who .line + .line { margin-top: 2px; }
+  .opt .who .pts { margin-left: 6px; color: var(--ok); font-weight: 800; white-space: nowrap; }
+  .opt.real .who { border-top-color: rgba(23,106,68,.25); }
+  .pill { display: inline-flex; align-items: center; gap: 4px; background: rgba(120,110,160,.18); border-radius: 999px;
+    padding: 1px 9px 1px 5px; font-weight: 600; white-space: nowrap; vertical-align: baseline; line-height: 1.4; }
+  .pill .em { font-size: 1.05em; }
+  .dark .pill, .guide .pill, .chip .pill { background: rgba(255,255,255,.14); }
+  .guide.turn .pill { background: rgba(0,0,0,.14); }
+  .emoji-btn { width: 54px; flex: none; font-size: 1.6rem; padding: 6px 0; margin: 0; background: #fff; border: 2px solid #d9cfb9; border-radius: 12px; line-height: 1.2; }
+  .emoji-grid { display: grid; grid-template-columns: repeat(8, 1fr); gap: 4px; margin-top: 10px; }
+  .emoji-grid button { margin: 0; padding: 6px 0; font-size: 1.4rem; background: #fff; border: 2px solid transparent; border-radius: 10px; line-height: 1.2; }
+  .emoji-grid button.on { border-color: var(--accent); background: #fff4e0; }
+
+  .segment { display: flex; background: #e9dfca; border-radius: 12px; padding: 4px; gap: 4px; margin-top: 6px; }
+  .segment button { margin: 0; padding: 10px; background: transparent; color: var(--ink); border-radius: 9px; font-weight: 700; }
+  .segment button.on { background: #fff; box-shadow: 0 1px 3px rgba(0,0,0,.15); }
+
+  .bigcode { font-size: 3rem; font-weight: 900; letter-spacing: .25em; text-align: center; margin: 4px 0 2px; padding-left: .25em; }
+  .link { word-break: break-all; font-size: .85rem; color: var(--muted); text-align: center; }
+
+  .counter { text-align: right; font-size: .8rem; color: var(--muted); margin-top: 4px; }
+  .pending { font-size: .9rem; color: var(--muted); margin-top: 10px; }
+
+  .guide {
+    display: flex; align-items: flex-start; gap: 10px; border-radius: 14px; padding: 12px 14px; margin-bottom: 14px;
+    background: var(--bg2); border: 1px solid rgba(255,255,255,.12); color: #fff; line-height: 1.35;
+  }
+  .guide .tag { flex: none; font-size: .72rem; text-transform: uppercase; letter-spacing: .08em; font-weight: 900;
+    padding: 3px 8px; border-radius: 999px; background: rgba(255,255,255,.14); margin-top: 1px; }
+  .guide.turn { background: var(--accent); color: var(--accent-ink); border-color: transparent; font-weight: 700; }
+  .guide.turn .tag { background: rgba(0,0,0,.18); }
+  .guide .body { flex: 1; }
+  .guide .tagcol { display: flex; flex-direction: column; align-items: center; gap: 7px; flex: none; }
+  .dots { display: inline-flex; gap: 4px; height: 6px; }
+  .dots i { width: 6px; height: 6px; border-radius: 50%; background: currentColor; opacity: .35; animation: dots 1.2s infinite ease-in-out; }
+  .dots i:nth-child(2) { animation-delay: .2s; } .dots i:nth-child(3) { animation-delay: .4s; }
+  @keyframes dots { 0%, 80%, 100% { opacity: .25; transform: translateY(0); } 40% { opacity: 1; transform: translateY(-3px); } }
+  .sheet-bg { position: fixed; inset: 0; background: rgba(10,8,24,.55); z-index: 45; display: flex; align-items: flex-end; justify-content: center; }
+  .sheet { background: var(--card); color: var(--ink); width: 100%; max-width: 520px; border-radius: 22px 22px 0 0; padding: 16px 16px calc(16px + env(safe-area-inset-bottom)); }
+  .sheet h3 { margin: 0 0 4px; }
+  /* Botón flotante: fuera del flujo, no mueve nada al aparecer. */
+  .hurry { position: fixed; right: 16px; bottom: calc(16px + env(safe-area-inset-bottom)); z-index: 30; width: auto; margin: 0;
+    padding: 12px 18px; font-size: 1rem; border-radius: 999px; background: #fff; color: var(--ink); border: 2px solid var(--bad);
+    font-weight: 900; box-shadow: 0 8px 24px rgba(0,0,0,.35); animation: popin .35s ease; }
+  .hurry:disabled { opacity: .6; }
+  #room { padding-bottom: 76px; } /* lugar para el botón flotante */
+  @keyframes popin { from { transform: scale(.6); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+  #tomato { position: fixed; inset: 0; z-index: 50; touch-action: none; }
+  #tomato canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+  #tomato .fly { position: absolute; font-size: 48px; line-height: 1; pointer-events: none;
+    transform: translate(-50%, -50%) translate(var(--dx), var(--dy)) scale(.25) rotate(-40deg); animation: fly .5s cubic-bezier(.3,.6,.6,1) forwards; }
+  @keyframes fly { to { transform: translate(-50%, -50%) translate(0, 0) scale(3.2) rotate(360deg); } }
+  #tomato .cap { position: absolute; transform: translate(-50%, -50%); background: rgba(20,16,40,.85); color: #fff;
+    padding: 8px 14px; border-radius: 999px; font-weight: 800; white-space: nowrap; opacity: 0; animation: capin .4s .45s ease forwards, capout .5s 4s ease forwards; pointer-events: none; }
+  @keyframes capout { to { opacity: 0; } }
+  #tomato .hint { position: absolute; left: 50%; bottom: 12%; transform: translateX(-50%); color: #fff; font-weight: 700; opacity: 0; white-space: nowrap;
+    background: rgba(20,16,40,.7); padding: 6px 12px; border-radius: 999px; animation: capin .4s 1.2s ease forwards; pointer-events: none; }
+  @keyframes capin { to { opacity: 1; } }
+  #tomato.out { transition: opacity .6s; opacity: 0; pointer-events: none; }
+  body.shake { animation: shake .4s ease; }
+  @keyframes shake { 0%,100% { transform: none; } 20% { transform: translate(-6px, 3px); } 40% { transform: translate(6px, -4px); } 60% { transform: translate(-4px, 2px); } 80% { transform: translate(3px, -2px); } }
+  .banner { background: var(--bad); color: #fff; text-align: center; padding: 8px; border-radius: 10px; margin-bottom: 12px; font-weight: 700; font-size: .9rem; }
+  .toast {
+    position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); background: #111; color: #fff;
+    padding: 12px 18px; border-radius: 12px; font-weight: 600; max-width: 90vw; box-shadow: var(--shadow);
+    opacity: 0; pointer-events: none; transition: opacity .2s; z-index: 10;
+  }
+  .toast.show { opacity: 1; }
+
+  .spin { display: inline-block; width: 14px; height: 14px; border: 2px solid rgba(255,255,255,.3); border-top-color: #fff; border-radius: 50%; animation: spin .8s linear infinite; vertical-align: -2px; margin-right: 6px; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  .pulse { animation: pulse 1.6s ease-in-out infinite; }
+  @keyframes pulse { 0%,100% { opacity: 1 } 50% { opacity: .5 } }
+
+  .podium { display: flex; align-items: flex-end; justify-content: center; gap: 10px; margin: 10px 0 16px; }
+  .podium .p { flex: 1; text-align: center; }
+  .podium .bar { background: var(--accent); border-radius: 10px 10px 0 0; color: var(--accent-ink); font-weight: 900; font-size: 1.4rem; display: flex; align-items: flex-end; justify-content: center; padding-bottom: 8px; }
+  .podium .p:nth-child(1) .bar { height: 70px; background: #d6cbb3; }
+  .podium .p:nth-child(2) .bar { height: 100px; }
+  .podium .p:nth-child(3) .bar { height: 55px; background: #d8a46c; }
+  .podium .nm { font-weight: 800; margin-top: 6px; font-size: .95rem; word-break: break-word; }
+
+  details { margin-top: 6px; }
+  summary { cursor: pointer; font-weight: 700; color: var(--muted); }
+  details p { margin-top: 8px; }
+  .footer-actions { margin-top: 24px; text-align: center; }
+</style>
+</head>
+<body>
+<div id="app"></div>
+<div id="toast" class="toast"></div>
+
+<script>
+(() => {
+  'use strict';
+
+  // ------------------------------------------------------------------ estado
+  const LS_SESSION = 'bleff.session';
+  const LS_NAME = 'bleff.name';
+  const LS_EMOJI = 'bleff.emoji';
+  const EMOJIS = ['🦊','🐻','🐼','🐨','🐯','🦁','🐮','🐷','🐸','🐵','🐔','🐧','🦉','🦄','🐝','🐙','🦀','🐬','🦋','🐢','🦜','🦖','🐳','🐶','🐱','🐭','🦓','🦒','🐘','🦩','🌵','🌻','🍄','🍕','🍩','🍦','🥑','🍓','🍉','🌮','🍋','🥐','⚽','🎸','🎲','🎯','🚀','🌈','⭐','🔥','💎','🎩','👑','🧉','🎃','🎁','🪐','🏆','🎺','🛸'];
+  const S = {
+    session: readJSON(LS_SESSION),
+    state: null,
+    es: null,
+    connected: false,
+    errors: 0,
+    screenKey: null,
+    draft: '',
+    draftFor: null,
+    customMode: false,
+    emoji: localStorage.getItem('bleff.emoji') || EMOJIS[Math.floor(Math.random() * EMOJIS.length)],
+    emojiOpen: false,
+    homeMsg: '',
+    view: 'home', // home | room
+  };
+  const $app = document.getElementById('app');
+  const $toast = document.getElementById('toast');
+
+  function readJSON(k) { try { return JSON.parse(localStorage.getItem(k) || 'null'); } catch { return null; } }
+  function saveSession(s) { S.session = s; if (s) localStorage.setItem(LS_SESSION, JSON.stringify(s)); else localStorage.removeItem(LS_SESSION); }
+  function esc(s) { return String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); }
+  function list(names) { return names.map(esc).join(', '); }
+  // Nombre como píldora con su emoji (buscado en la lista de jugadores del estado actual).
+  function pill(name) {
+    const p = S.state && S.state.players.find((x) => x.name === name);
+    return `<span class="pill">${p && p.emoji ? `<span class="em">${p.emoji}</span>` : ''}${esc(name)}</span>`;
+  }
+  function pills(names) { return names.map(pill).join(' '); }
+  function emojiGrid(current) {
+    return `<div class="emoji-grid">${EMOJIS.map((e) => `<button type="button" class="${e === current ? 'on' : ''}" data-act="setEmoji" data-emoji="${e}">${e}</button>`).join('')}</div>`;
+  }
+  // Un código son 4 letras: limpia lo que venga del link o de un pegado («PNGW Entrá a jugar…» -> «PNGW»).
+  function cleanCode(raw) { return String(raw || '').toUpperCase().replace(/[^A-Z]/g, '').slice(0, 4); }
+
+  let toastTimer;
+  function toast(msg) {
+    $toast.textContent = msg; $toast.classList.add('show');
+    clearTimeout(toastTimer); toastTimer = setTimeout(() => $toast.classList.remove('show'), 3200);
+  }
+
+  // --------------------------------------------------------------------- API
+  async function api(method, url, body) {
+    const res = await fetch(url, {
+      method, headers: { 'Content-Type': 'application/json' }, body: body ? JSON.stringify(body) : undefined,
+    });
+    let data = {};
+    try { data = await res.json(); } catch {}
+    if (!res.ok) { const e = new Error(data.error || 'Algo salió mal.'); e.status = res.status; throw e; }
+    return data;
+  }
+
+  async function act(type, extra = {}) {
+    if (!S.session) return;
+    try {
+      const data = await api('POST', `/api/rooms/${S.session.code}/action`, { token: S.session.token, type, ...extra });
+      if (data.left) return leaveLocally('Saliste de la sala.');
+      S.state = data; render();
+    } catch (e) {
+      if (e.status === 403 || e.status === 404) return leaveLocally(e.message);
+      toast(e.message);
+    }
+  }
+
+  function leaveLocally(msg) {
+    disconnect();
+    saveSession(null);
+    S.state = null; S.view = 'home'; S.homeMsg = msg || ''; S.screenKey = null;
+    history.replaceState(null, '', location.pathname);
+    render();
+  }
+
+  // --------------------------------------------------------------------- SSE
+  function connect() {
+    disconnect();
+    const { code, token } = S.session;
+    const es = new EventSource(`/api/rooms/${code}/events?token=${encodeURIComponent(token)}`);
+    S.es = es;
+    es.onopen = () => { S.connected = true; S.errors = 0; renderConn(); };
+    es.addEventListener('state', (ev) => {
+      S.state = JSON.parse(ev.data); S.connected = true; S.view = 'room'; render();
+    });
+    es.addEventListener('gone', () => leaveLocally('La sala se cerró.'));
+    es.addEventListener('tomato', (ev) => { try { throwTomato(JSON.parse(ev.data)); } catch (e) { console.error(e); } });
+    es.onerror = () => {
+      S.connected = false; renderConn();
+      if (++S.errors >= 3) { S.errors = 0; revalidate(); }
+    };
+  }
+  function disconnect() { if (S.es) { S.es.close(); S.es = null; } S.connected = false; }
+
+  async function revalidate() {
+    if (!S.session) return;
+    try {
+      S.state = await api('GET', `/api/rooms/${S.session.code}/state?token=${encodeURIComponent(S.session.token)}`);
+      S.view = 'room'; render();
+      if (!S.es || S.es.readyState === 2) connect();
+    } catch (e) {
+      if (e.status === 403 || e.status === 404) leaveLocally(e.message);
+    }
+  }
+
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible' && S.session) revalidate();
+  });
+  window.addEventListener('online', () => S.session && revalidate());
+
+  // --------------------------------------------------------------- acciones UI
+  const handlers = {
+    async create(el) {
+      const name = valueOf('#name');
+      if (!name) return toast('Poné tu nombre.');
+      localStorage.setItem(LS_NAME, name);
+      busy(el, true);
+      try {
+        const d = await api('POST', '/api/rooms', { name, emoji: S.emoji });
+        saveSession({ code: d.code, token: d.token, name });
+        S.homeMsg = ''; S.view = 'room'; connect();
+      } catch (e) { toast(e.message); } finally { busy(el, false); }
+    },
+    async join(el) {
+      const name = valueOf('#jname');
+      const code = cleanCode(valueOf('#jcode'));
+      if (!name) return toast('Poné tu nombre.');
+      if (code.length !== 4) return toast('El código tiene 4 letras.');
+      localStorage.setItem(LS_NAME, name);
+      busy(el, true);
+      try {
+        const d = await api('POST', `/api/rooms/${code}/join`, { name, emoji: S.emoji });
+        saveSession({ code: d.code, token: d.token, name });
+        S.homeMsg = ''; S.view = 'room'; connect();
+      } catch (e) { toast(e.message); } finally { busy(el, false); }
+    },
+    showJoin() { S.homeMode = 'join'; render(); },
+    toggleEmoji() { S.emojiOpen = !S.emojiOpen; S.menuOpen = false; render(); },
+    noop() {},
+    menu() { S.menuOpen = !S.menuOpen; renderMenu(); },
+    async hurry(el) {
+      el.disabled = true; el.textContent = '🍅 ¡Lanzado!';
+      const prev = S.hurryAt; S.hurryAt = Date.now();
+      try { await act('hurry'); }
+      catch (e) { S.hurryAt = prev; if (S.state) renderGuide(S.state); return; }
+      setTimeout(() => { if (S.state) renderGuide(S.state); }, 5000);
+    },
+    setEmoji(el) {
+      const e = el.dataset.emoji;
+      S.emoji = e; localStorage.setItem(LS_EMOJI, e); S.emojiOpen = false;
+      if (S.state && S.view === 'room') { S.state.me.emoji = e; render(); act('emoji', { emoji: e }); } else render();
+    },
+    showCreate() { S.homeMode = 'create'; render(); },
+    async share() {
+      const url = `${location.origin}/?sala=${S.state.code}`;
+      const text = `Entrá a jugar al Bleff, sala ${S.state.code}`;
+      if (navigator.share) { try { await navigator.share({ title: 'Bleff', text, url }); } catch {} return; }
+      try { await navigator.clipboard.writeText(url); toast('Link copiado.'); } catch { toast(url); }
+    },
+    settings(el) { act('settings', { cycles: Number(el.dataset.cycles) }); },
+    start() { act('start'); },
+    toLobby() { act('toLobby'); },
+    kick(el) { if (confirm(`¿Sacar a ${el.dataset.name} de la sala?`)) act('kick', { playerId: el.dataset.id }); },
+    leave() { if (confirm('¿Salir de la sala? Vas a perder tu lugar y tus puntos.')) act('leave'); },
+    forget() { leaveLocally(''); },
+    reroll() { act('reroll'); },
+    choose(el) { act('choose', { index: Number(el.dataset.index) }); },
+    customMode() { S.customMode = !S.customMode; render(); },
+    async lookup(el) {
+      const w = valueOf('#cword');
+      const box = $app.querySelector('#lookup');
+      if (!w) return toast('Escribí una palabra.');
+      busy(el, true);
+      box.innerHTML = `<p class="muted small" style="margin-top:10px"><span class="spin" style="border-color:rgba(0,0,0,.15);border-top-color:#333"></span>Buscando…</p>`;
+      try {
+        const d = await api('GET', `/api/define?w=${encodeURIComponent(w)}`);
+        const head = d.exact ? '' : `<p class="muted small" style="margin:10px 0 0">No está tal cual; encontré <b>${esc(d.word)}</b>.</p>`;
+        box.innerHTML = head + d.entries.map((e) => `
+          <div class="small muted" style="margin-top:10px"><i>${esc(e.type)}</i></div>
+          ${e.defs.map((t) => `<button class="opt" data-act="pickDef" data-type="${esc(e.short)}" data-word="${esc(d.word)}"><span class="txt">${esc(t)}</span></button>`).join('')}`).join('');
+        const first = box.querySelector('[data-act=pickDef]');
+        if (first && d.entries.length === 1 && d.entries[0].defs.length === 1) first.click();
+      } catch (e) {
+        box.innerHTML = `<p class="small" style="margin-top:10px;color:var(--bad)">${esc(e.message)} Podés escribir la definición vos abajo.</p>`;
+      } finally { busy(el, false); }
+    },
+    pickDef(el) {
+      $app.querySelectorAll('#lookup .opt').forEach((b) => b.classList.toggle('selected', b === el));
+      const t = $app.querySelector('#ctype'), d = $app.querySelector('#cdef'), w = $app.querySelector('#cword');
+      if (t) t.value = el.dataset.type;
+      if (d) d.value = el.querySelector('.txt').textContent;
+      if (w && el.dataset.word) w.value = el.dataset.word;
+    },
+    chooseCustom(el) {
+      const word = valueOf('#cword'), type = valueOf('#ctype'), definition = valueOf('#cdef');
+      if (!word || !definition) return toast('Completá la palabra y su definición.');
+      busy(el, true);
+      act('choose', { custom: { word, type, definition } }).finally(() => { S.customMode = false; busy(el, false); });
+    },
+    submit(el) {
+      const text = valueOf('#deftext');
+      if (!text) return toast('Escribí una definición primero.');
+      S.draft = text; busy(el, true);
+      act('submit', { text }).finally(() => busy(el, false));
+    },
+    unsubmit() { S.draft = S.state.round.mySubmission || S.draft; act('unsubmit'); },
+    closeWriting() { if (confirm('¿Cerrar la escritura aunque falte gente?')) act('closeWriting'); },
+    openVoting() { act('openVoting'); },
+    vote(el) { act('vote', { optionId: el.dataset.id }); },
+    closeVoting() { if (confirm('¿Cerrar la votación aunque falte gente?')) act('closeVoting'); },
+    reveal() { act('reveal'); },
+    next() { act('next'); },
+    skipRound() { if (confirm('¿Saltar esta ronda sin puntuar?')) act('skipRound'); },
+  };
+
+  function valueOf(sel) { const el = $app.querySelector(sel); return el ? el.value.trim() : ''; }
+  function busy(el, on) { if (el && el.tagName === 'BUTTON') el.disabled = on; }
+
+  $app.addEventListener('click', (ev) => {
+    const el = ev.target.closest('[data-act]');
+    // Cualquier toque que no sea el propio botón del menú lo cierra.
+    if (S.menuOpen && !(el && el.dataset.act === 'menu')) { S.menuOpen = false; renderMenu(); }
+    if (!el || el.disabled) return;
+    const fn = handlers[el.dataset.act];
+    if (fn) fn(el);
+  });
+  $app.addEventListener('input', (ev) => {
+    if (ev.target.id === 'deftext') {
+      S.draft = ev.target.value;
+      const c = $app.querySelector('#counter'); if (c) c.textContent = `${ev.target.value.length}/240`;
+    }
+    if (ev.target.id === 'jcode') ev.target.value = cleanCode(ev.target.value);
+  });
+  $app.addEventListener('keydown', (ev) => {
+    if (ev.key === 'Enter' && ev.target.tagName === 'INPUT') {
+      const form = ev.target.closest('[data-enter]');
+      if (form) { ev.preventDefault(); const b = form.querySelector(`[data-act="${form.dataset.enter}"]`); if (b) b.click(); }
+    }
+  });
+
+  // ------------------------------------------------------------------ render
+  function render() {
+    if (S.view === 'home' || !S.state) return renderHome();
+    renderRoom();
+  }
+
+  function renderStock(st) {
+    const el = $app.querySelector('#stock'); if (!el) return;
+    const n = st.me.tomatoes ?? 0;
+    el.className = 'stock' + (n ? '' : ' empty');
+    el.textContent = `🍅 ×${n}`;
+  }
+  function renderSheet(st) {
+    const el = $app.querySelector('#sheet'); if (!el) return;
+    el.innerHTML = S.emojiOpen ? `
+      <div class="sheet-bg" data-act="toggleEmoji">
+        <div class="sheet" data-act="noop">
+          <h3>Tu emoji</h3>
+          <p class="muted small" style="margin:0">Así te ven los demás.</p>
+          ${emojiGrid(st.me.emoji)}
+          <button class="btn-ghost" data-act="toggleEmoji">Listo</button>
+        </div>
+      </div>` : '';
+  }
+  function renderMenu() { const m = $app.querySelector('#menu'); if (m) m.classList.toggle('open', !!S.menuOpen); }
+  function renderConn() {
+    const d = $app.querySelector('#conn'); if (d) d.className = 'dot' + (S.connected ? ' on' : '');
+    const b = $app.querySelector('#offline'); if (b) b.style.display = S.connected ? 'none' : '';
+  }
+
+  function renderHome() {
+    const name = localStorage.getItem(LS_NAME) || '';
+    const prefill = cleanCode(new URLSearchParams(location.search).get('sala'));
+    const mode = S.homeMode || (prefill ? 'join' : 'create');
+    S.screenKey = null;
+    $app.innerHTML = `
+      <header><div class="logo">Ble<span>ff</span></div></header>
+      ${S.homeMsg ? `<div class="banner">${esc(S.homeMsg)}</div>` : ''}
+      <div class="card">
+        <h1>El juego de las definiciones inventadas</h1>
+        <p class="muted">Una palabra rara, varias definiciones, una sola verdadera. Engañá a tu familia y adiviná la real.</p>
+      </div>
+      ${mode === 'create' ? `
+      <div class="card" data-enter="create">
+        <h2>Crear una sala</h2>
+        <label for="name">Tu nombre</label>
+        <div class="row">
+          <button type="button" class="emoji-btn" data-act="toggleEmoji" title="Elegir emoji">${S.emoji}</button>
+          <input id="name" maxlength="20" autocomplete="off" value="${esc(name)}" placeholder="Cómo te ven los demás">
+        </div>
+        ${S.emojiOpen ? emojiGrid(S.emoji) : '<p class="muted small" style="margin:6px 0 0">Tocá el emoji para elegir otro.</p>'}
+        <button class="btn-primary" data-act="create">Crear sala</button>
+        <button class="btn-ghost" data-act="showJoin">Ya tengo un código</button>
+      </div>` : `
+      <div class="card" data-enter="join">
+        <h2>Unirse a una sala</h2>
+        <label for="jcode">Código de la sala</label>
+        <input id="jcode" class="code" maxlength="4" autocomplete="off" autocapitalize="characters" value="${esc(prefill)}" placeholder="ABCD">
+        <label for="jname">Tu nombre</label>
+        <div class="row">
+          <button type="button" class="emoji-btn" data-act="toggleEmoji" title="Elegir emoji">${S.emoji}</button>
+          <input id="jname" maxlength="20" autocomplete="off" value="${esc(name)}" placeholder="Cómo te ven los demás">
+        </div>
+        ${S.emojiOpen ? emojiGrid(S.emoji) : '<p class="muted small" style="margin:6px 0 0">Tocá el emoji para elegir otro.</p>'}
+        <button class="btn-primary" data-act="join">Entrar</button>
+        <button class="btn-ghost" data-act="showCreate">Quiero crear una sala</button>
+      </div>`}
+      <div class="card dark">
+        <h3>Cómo se juega</h3>
+        <p class="small">En cada ronda uno es el <b>host</b>: elige una palabra rara y la lee en voz alta. Los demás escriben en su celular una definición inventada que suene de diccionario.</p>
+        <p class="small">El host lee todas las definiciones mezcladas con la verdadera. Cada uno vota la que cree real.</p>
+        <p class="small"><b>Puntos:</b> 1 por cada voto que recibe tu definición, y 1 si acertás la verdadera. El host no suma en su ronda.</p>
+      </div>`;
+  }
+
+  function renderRoom() {
+    const st = S.state;
+    const shell = $app.querySelector('#room');
+    if (!shell) {
+      S.screenKey = null;
+      $app.innerHTML = `
+        <header>
+          <div class="logo">Ble<span>ff</span></div>
+          <div class="spacer"></div>
+          <span id="stock" class="stock" title="Tomates que te quedan en esta partida"></span>
+          <button class="codepill" data-act="menu" aria-haspopup="true">${esc(st.code)}</button>
+          <span id="conn" class="dot${S.connected ? ' on' : ''}" title="Conexión"></span>
+          <div id="menu" class="menu">
+            <div class="small muted">Sala ${esc(st.code)}</div>
+            <button data-act="share">Compartir el link</button>
+            <button data-act="toggleEmoji">Cambiar mi emoji</button>
+            <div class="sep"></div>
+            <button data-act="leave" style="color:var(--bad)">Salir de la sala</button>
+          </div>
+        </header>
+        <div id="offline" class="banner" style="display:${S.connected ? 'none' : ''}"><span class="spin"></span>Reconectando…</div>
+        <div id="guide" class="guide"></div>
+        <div id="sheet"></div>
+        <div id="room"></div>`;
+    }
+    renderConn();
+    renderStock(st);
+    renderMenu();
+    renderSheet(st);
+    renderGuide(st);
+    document.body.dataset.phase = st.phase;
+    document.body.dataset.host = st.me.isHost ? '1' : '0';
+    document.body.dataset.round = st.roundNumber;
+
+    // El borrador de la definición pertenece a una ronda: al cambiar de palabra se vacía.
+    const draftFor = st.round && st.round.word ? `${st.roundNumber}:${st.round.word}` : null;
+    if (draftFor !== S.draftFor) { S.draftFor = draftFor; S.draft = ''; }
+
+    const key = screenKey(st);
+    const main = $app.querySelector('#room');
+    if (key !== S.screenKey) {
+      S.screenKey = key;
+      const inRound = ['choosing', 'writing', 'reading', 'voting', 'voted'].includes(st.phase);
+      main.innerHTML = screens[st.phase](st) +
+        (inRound && st.me.isAdmin ? `<div class="center"><button class="btn-ghost btn-sm" data-act="skipRound">Saltar esta ronda</button></div>` : '');
+      afterRender(st);
+    } else {
+      patch(st);
+    }
+  }
+
+  function screenKey(st) {
+    const r = st.round || {};
+    const parts = [st.phase, st.roundNumber];
+    if (st.phase === 'choosing') parts.push(S.customMode ? 'custom' : 'list', (r.candidates || []).map((c) => c.w).join('|'));
+    if (st.phase === 'writing') parts.push(r.mySubmission ? 'sent' : 'edit', st.me.participant, st.me.isHost);
+    if (st.phase === 'lobby') parts.push(st.me.isAdmin, st.players.length < 3);
+    if (st.phase === 'voting' || st.phase === 'reading' || st.phase === 'voted') parts.push(st.me.isHost, st.me.participant);
+    parts.push(st.me.isAdmin);
+    if (st.phase === 'results' || st.phase === 'finished') parts.push(st.me.isHost || st.me.isAdmin);
+    return parts.join('/');
+  }
+
+  // Qué hacer ahora, o a quién se espera, según fase y rol.
+  function guideFor(st) {
+    const r = st.round || {};
+    const me = st.me;
+    const admin = st.players.find((p) => p.isAdmin);
+    const adminName = admin ? admin.name : 'quien administra';
+    const host = r.hostName || '';
+    const pend = (r.pending || []).filter((n) => n !== me.name);
+    const faltan = (verb) => pend.length ? `Esperá: falta${pend.length > 1 ? 'n' : ''} ${verb} ${pills(pend)}.` : 'Esperá: ya están todos.';
+    switch (st.phase) {
+      case 'lobby':
+        if (st.players.length < 3) return [me.isAdmin, me.isAdmin ? 'Compartí el link. Hacen falta al menos 3 jugadores.' : `Esperá: ${pill(adminName)} tiene que empezar el juego cuando estén todos.`];
+        return [me.isAdmin, me.isAdmin ? 'Te toca: empezá el juego cuando estén todos.' : `Esperá: ${pill(adminName)} tiene que empezar el juego.`];
+      case 'choosing':
+        return [me.isHost, me.isHost ? 'Te toca: elegí una palabra y leela en voz alta.' : `Esperá: ${pill(host)} tiene que elegir una palabra.`];
+      case 'writing':
+        if (me.isHost) return [true, pend.length ? `Te toca: leé la palabra en voz alta y esperá a que escriban ${pills(pend)}.` : 'Te toca: ya escribieron todos, pasá a leer.'];
+        if (!me.participant) return [false, 'Esperá: entrás en la próxima ronda.'];
+        return r.mySubmission ? [false, faltan('escribir')] : [true, 'Te toca: inventá una definición que suene de diccionario.'];
+      case 'reading':
+        return [me.isHost, me.isHost ? 'Te toca: leé las definiciones en voz alta y después abrí la votación.' : `Escuchá: ${pill(host)} está leyendo las definiciones.`];
+      case 'voting':
+        if (me.isHost) return [false, faltan('votar')];
+        if (!me.participant) return [false, 'Esperá: entrás en la próxima ronda.'];
+        return r.myVote ? [false, faltan('votar')] : [true, 'Te toca: votá la definición que creés verdadera.'];
+      case 'voted':
+        return [me.isHost, me.isHost ? 'Te toca: mostrá los resultados cuando quieras.' : `Esperá: ${pill(host)} tiene que mostrar los resultados.`];
+      case 'results': {
+        const last = st.roundNumber >= st.totalRounds;
+        const can = me.isHost || me.isAdmin;
+        return [can, can ? (last ? 'Te toca: pasá al resultado final.' : 'Te toca: pasá a la siguiente ronda cuando estén listos.') : `Esperá: ${pill(host)} tiene que pasar a la ${last ? 'tabla final' : 'siguiente ronda'}.`];
+      }
+      case 'finished':
+        return [me.isAdmin, me.isAdmin ? 'Fin del juego. Podés jugar otra vez.' : `Fin del juego. ${pill(adminName)} puede empezar otra partida.`];
+    }
+    return [false, ''];
+  }
+
+  const HURRY_AFTER = 10000;
+  let guideTimer = null;
+  function renderGuide(st) {
+    const el = $app.querySelector('#guide');
+    if (!el) return;
+    const [turn, text] = guideFor(st);
+    // Cuánto hace que esperamos lo mismo: si pasa de 10 s, aparece el botón para apurar.
+    const waitKey = turn || st.phase === 'finished' ? null : `${st.phase}:${st.roundNumber}:${text}`;
+    if (waitKey !== S.waitKey) { S.waitKey = waitKey; S.waitSince = Date.now(); }
+    clearTimeout(guideTimer);
+    const waited = waitKey ? Date.now() - S.waitSince : 0;
+    const canHurry = waitKey && waited >= HURRY_AFTER;
+    if (waitKey && !canHurry) guideTimer = setTimeout(() => { if (S.state) renderGuide(S.state); }, HURRY_AFTER - waited + 50);
+    const cooling = S.hurryAt && Date.now() - S.hurryAt < 5000;
+    const stock = st.me.tomatoes ?? 0;
+    const hurryBtn = canHurry && stock > 0 ? `<button class="hurry" data-act="hurry" ${cooling ? 'disabled' : ''}>${cooling ? '🍅 ¡Lanzado!' : '¡Apurá! 🍅'}</button>` : '';
+    const tag = turn ? 'Te toca' : /^Escuchá/.test(text) ? 'Escuchá' : st.phase === 'finished' ? 'Fin' : 'Esperá';
+    el.className = 'guide' + (turn ? ' turn' : '');
+    const body = text.replace(/^(Te toca|Esperá|Escuchá): |^Fin del juego\. /, '');
+    const waiting = !turn && st.phase !== 'finished';
+    el.innerHTML = `<span class="tagcol"><span class="tag">${tag}</span>${waiting ? '<span class="dots"><i></i><i></i><i></i></span>' : ''}</span><span class="body">${body.charAt(0).toUpperCase() + body.slice(1)}</span>`;
+    let fab = $app.querySelector('#hurry');
+    if (!fab) { fab = document.createElement('div'); fab.id = 'hurry'; $app.appendChild(fab); }
+    fab.innerHTML = hurryBtn;
+  }
+
+  // ----------------------------------------------------------- Tomatazo
+  // Cada tomate vuela, se estrella en un lugar distinto y la pulpa chorrea despacio. Se limpia
+  // pasando el dedo; si no, cada mancha se va sola a los 20 segundos. Varios conviven en la pantalla.
+  const TOMATO_TTL = 20000;
+  const T = { wrap: null, splats: [], raf: 0, last: 0, wiped: 0, lx: null, ly: null, W: 0, H: 0, paint: null, mask: null, view: null };
+  const rnd = (a, b) => a + Math.random() * (b - a);
+  const reds = ['#c62f27', '#d9423a', '#a8241d', '#e65a4f'];
+
+  function tomatoSetup() {
+    if (T.wrap) return;
+    const wrap = document.createElement('div');
+    wrap.id = 'tomato';
+    wrap.innerHTML = `<div class="hint">Pasá el dedo para limpiar</div>`;
+    const paint = document.createElement('canvas'), mask = document.createElement('canvas'), view = document.createElement('canvas');
+    wrap.appendChild(view);
+    document.body.appendChild(wrap);
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    T.W = innerWidth; T.H = innerHeight;
+    for (const c of [paint, mask, view]) { c.width = T.W * dpr; c.height = T.H * dpr; c.getContext('2d').scale(dpr, dpr); }
+    Object.assign(T, { wrap, paint, mask, view, splats: [], wiped: 0, last: 0, lx: null, ly: null });
+    // Limpiar con el dedo: borra en la máscara; con suficiente recorrido (según cuántas manchas), se va todo.
+    const mctx = mask.getContext('2d');
+    const wipe = (e) => {
+      const x = e.clientX, y = e.clientY;
+      mctx.fillStyle = '#000'; mctx.strokeStyle = '#000'; mctx.lineWidth = 56; mctx.lineCap = 'round'; mctx.lineJoin = 'round';
+      if (T.lx !== null) { mctx.beginPath(); mctx.moveTo(T.lx, T.ly); mctx.lineTo(x, y); mctx.stroke(); T.wiped += Math.hypot(x - T.lx, y - T.ly); }
+      else { mctx.beginPath(); mctx.arc(x, y, 28, 0, Math.PI * 2); mctx.fill(); }
+      T.lx = x; T.ly = y;
+      const live = T.splats.filter((sp) => !sp.gone).length;
+      if (T.wiped > Math.max(T.W, T.H) * (1.6 + 0.6 * live)) tomatoFinish();
+    };
+    wrap.addEventListener('pointerdown', (e) => { T.lx = T.ly = null; wipe(e); });
+    wrap.addEventListener('pointermove', (e) => { if (e.buttons || e.pointerType === 'touch') wipe(e); });
+    wrap.addEventListener('pointerup', () => { T.lx = T.ly = null; });
+    wrap.addEventListener('pointercancel', () => { T.lx = T.ly = null; });
+    T.raf = requestAnimationFrame(tomatoFrame);
+  }
+
+  function tomatoFinish() {
+    if (!T.wrap) return;
+    cancelAnimationFrame(T.raf);
+    const w = T.wrap; T.wrap = null; T.splats = [];
+    w.classList.add('out');
+    setTimeout(() => w.remove(), 650);
+  }
+
+  // Un lugar lejos de las manchas que ya están.
+  function tomatoSpot() {
+    const { W, H } = T;
+    let best = null, bestD = -1;
+    for (let i = 0; i < 12; i++) {
+      const x = W * rnd(.25, .75), y = H * rnd(.2, .6);
+      const d = Math.min(Infinity, ...T.splats.filter((sp) => !sp.gone).map((sp) => Math.hypot(sp.cx - x, sp.cy - y)));
+      if (d > bestD) { bestD = d; best = [x, y]; }
+    }
+    return best;
+  }
+
+  function makeSplat(cx, cy) {
+    const R = Math.min(T.W, T.H) * .2;
+    const blobs = [], pts = [], n = 16;
+    for (let i = 0; i < n; i++) { const a = (i / n) * Math.PI * 2; const r = R * (i % 2 ? rnd(1.05, 1.45) : rnd(.75, .95)); pts.push([cx + Math.cos(a) * r, cy + Math.sin(a) * r * .9]); }
+    blobs.push({ poly: pts, color: reds[0] });
+    for (let i = 0; i < 26; i++) {
+      const a = rnd(0, Math.PI * 2), d = R * rnd(.9, 2.6);
+      blobs.push({ x: cx + Math.cos(a) * d, y: cy + Math.sin(a) * d * .8, r: rnd(4, 16) * (1.3 - d / (R * 3)), color: reds[i % reds.length] });
+    }
+    const seeds = []; for (let i = 0; i < 14; i++) { const a = rnd(0, Math.PI * 2), d = rnd(0, R * .9); seeds.push({ x: cx + Math.cos(a) * d, y: cy + Math.sin(a) * d, rot: rnd(0, Math.PI) }); }
+    const drips = []; for (let i = 0; i < 9; i++) { const x = cx + rnd(-R * .9, R * .9); drips.push({ x, y: cy + rnd(0, R * .6), len: 0, max: rnd(60, T.H * .45), speed: rnd(14, 36), w: rnd(6, 16) }); }
+    return { cx, cy, R, blobs, seeds, drips, born: performance.now(), gone: false };
+  }
+
+  function drawSplat(ctx, sp, dt, alpha) {
+    ctx.globalAlpha = .92 * alpha;
+    for (const b of sp.blobs) {
+      ctx.fillStyle = b.color; ctx.beginPath();
+      if (b.poly) {
+        const P = b.poly, L = P.length;
+        const mid = (i) => [(P[i][0] + P[(i + 1) % L][0]) / 2, (P[i][1] + P[(i + 1) % L][1]) / 2];
+        ctx.moveTo(...mid(L - 1));
+        for (let i = 0; i < L; i++) { const m = mid(i); ctx.quadraticCurveTo(P[i][0], P[i][1], m[0], m[1]); }
+        ctx.closePath();
+      } else ctx.arc(b.x, b.y, b.r, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    for (const d of sp.drips) {
+      d.len = Math.min(d.max, d.len + d.speed * dt);
+      ctx.fillStyle = reds[1]; ctx.beginPath();
+      ctx.roundRect(d.x - d.w / 2, d.y, d.w, d.len, d.w / 2); ctx.fill();
+      ctx.beginPath(); ctx.arc(d.x, d.y + d.len, d.w * .7, 0, Math.PI * 2); ctx.fill();
+    }
+    ctx.fillStyle = '#f3d26b';
+    for (const sd of sp.seeds) { ctx.save(); ctx.translate(sd.x, sd.y); ctx.rotate(sd.rot); ctx.beginPath(); ctx.ellipse(0, 0, 5, 3, 0, 0, Math.PI * 2); ctx.fill(); ctx.restore(); }
+    ctx.globalAlpha = .25 * alpha; ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.ellipse(sp.cx - sp.R * .3, sp.cy - sp.R * .35, sp.R * .25, sp.R * .12, -.6, 0, Math.PI * 2); ctx.fill();
+    ctx.globalAlpha = 1;
+  }
+
+  function tomatoFrame(t) {
+    if (!T.wrap) return;
+    if (!T.last) T.last = t;
+    const dt = Math.min(.1, (t - T.last) / 1000); T.last = t;
+    const pctx = T.paint.getContext('2d'), vctx = T.view.getContext('2d');
+    pctx.clearRect(0, 0, T.W, T.H);
+    let live = 0;
+    for (const sp of T.splats) {
+      if (sp.gone) continue;
+      const age = t - sp.born;
+      if (age >= TOMATO_TTL) { sp.gone = true; continue; }
+      const alpha = age > TOMATO_TTL - 700 ? (TOMATO_TTL - age) / 700 : 1; // se desvanece al final
+      drawSplat(pctx, sp, dt, alpha);
+      live++;
+    }
+    vctx.clearRect(0, 0, T.W, T.H);
+    vctx.drawImage(T.paint, 0, 0, T.W, T.H);
+    vctx.globalCompositeOperation = 'destination-out';
+    vctx.drawImage(T.mask, 0, 0, T.W, T.H);
+    vctx.globalCompositeOperation = 'source-over';
+    if (!live && T.splats.length) { tomatoFinish(); return; }
+    T.raf = requestAnimationFrame(tomatoFrame);
+  }
+
+  function throwTomato({ from, emoji }) {
+    tomatoSetup();
+    const [cx, cy] = tomatoSpot();
+    const fly = document.createElement('div');
+    fly.className = 'fly'; fly.textContent = '🍅';
+    fly.style.left = `${cx}px`; fly.style.top = `${cy}px`;
+    const fromLeft = Math.random() < .5;
+    fly.style.setProperty('--dx', `${fromLeft ? -cx - 60 : T.W - cx + 60}px`);
+    fly.style.setProperty('--dy', `${T.H - cy + 80}px`);
+    T.wrap.appendChild(fly);
+    const wrap = T.wrap;
+    setTimeout(() => {
+      if (T.wrap !== wrap) return;
+      fly.remove();
+      T.splats.push(makeSplat(cx, cy));
+      const cap = document.createElement('div');
+      cap.className = 'cap'; cap.innerHTML = `${emoji || ''} ${esc(from)} te apura`;
+      cap.style.left = `${cx}px`; cap.style.top = `${Math.max(60, cy - T.H * .22)}px`;
+      wrap.appendChild(cap); setTimeout(() => cap.remove(), 4800);
+      document.body.classList.remove('shake'); void document.body.offsetWidth; document.body.classList.add('shake');
+      if (navigator.vibrate) navigator.vibrate([60, 40, 90]);
+    }, 500);
+  }
+
+  function wordCard(st, extra = '') {
+    const r = st.round;
+    return `<div class="card">
+      <div class="word">${esc(r.word)}<span class="wtype">${esc(r.type)}</span></div>
+      ${extra}
+    </div>`;
+  }
+
+  const screens = {
+    lobby(st) {
+      const url = `${location.origin}/?sala=${st.code}`;
+      const admin = st.players.find((p) => p.isAdmin);
+      const few = st.players.length < 3;
+      return `
+        <div class="card">
+          <p class="center muted small" style="margin:0">Código de la sala</p>
+          <div class="bigcode">${esc(st.code)}</div>
+          <p class="link">${esc(url)}</p>
+          <button class="btn-secondary" data-act="share">Compartir el link</button>
+        </div>
+        <div class="card">
+          <h3>Jugadores <span class="muted">(${st.players.length})</span></h3>
+          <ul class="list" id="lobby-list">${lobbyList(st)}</ul>
+          ${few ? `<p class="muted small" style="margin-top:10px">Hacen falta al menos 3 jugadores.</p>` : ''}
+          <button class="btn-ghost btn-sm" data-act="toggleEmoji">Cambiar mi emoji</button>
+        </div>
+        ${st.me.isAdmin ? `
+        <div class="card">
+          <h3>Vueltas</h3>
+          <p class="muted small">Cuántas veces es host cada jugador. Con ${st.players.length} jugadores, <span id="rounds-count">${st.players.length * st.settings.cycles}</span> rondas.</p>
+          <div class="segment" id="cycles">
+            ${[1, 2, 3].map((n) => `<button data-act="settings" data-cycles="${n}" class="${st.settings.cycles === n ? 'on' : ''}">${n}</button>`).join('')}
+          </div>
+          <button class="btn-primary" data-act="start" ${few ? 'disabled' : ''}>Empezar a jugar</button>
+        </div>` : ''}
+        <div class="card dark">
+          <details>
+            <summary>Cómo se juega</summary>
+            <p class="small">En cada ronda uno es el <b>host</b>: elige una palabra rara y la lee en voz alta. Los demás escriben una definición inventada que suene de diccionario.</p>
+            <p class="small">El host lee todas las definiciones mezcladas con la verdadera. Cada uno vota la que cree real.</p>
+            <p class="small"><b>Puntos:</b> 1 por cada voto que recibe tu definición, y 1 si acertás la verdadera. El host no suma en su ronda.</p>
+            <p class="small">Si cerrás la ventana, no pasa nada: al volver a abrir el link seguís en tu lugar.</p>
+          </details>
+        </div>`;
+    },
+
+    choosing(st) {
+      const r = st.round;
+      if (!st.me.isHost) return '';
+      if (S.customMode) {
+        return `
+          <div class="card" data-enter="lookup">
+            <h2>Tu propia palabra</h2>
+            <p class="muted small">Escribila y buscamos su definición en el diccionario. Si no está, podés escribirla a mano.</p>
+            <label for="cword">Palabra</label>
+            <div class="row">
+              <input id="cword" maxlength="40" autocomplete="off" autocapitalize="off" placeholder="ej. zahorí">
+              <button class="btn-secondary btn-sm" style="padding:12px 16px" data-act="lookup">Buscar</button>
+            </div>
+            <div id="lookup"></div>
+          </div>
+          <div class="card">
+            <label for="ctype">Tipo (opcional)</label>
+            <input id="ctype" maxlength="24" autocomplete="off" placeholder="adj., m., f., verbo…">
+            <label for="cdef">Definición verdadera</label>
+            <textarea id="cdef" maxlength="240" placeholder="Elegí una del diccionario arriba, o escribila acá"></textarea>
+            <button class="btn-primary" data-act="chooseCustom">Usar esta palabra</button>
+            <button class="btn-ghost" data-act="customMode">Volver a las sugeridas</button>
+            <p class="muted small center" style="margin:8px 0 0">Definiciones del Wikcionario en español (CC BY-SA 4.0).</p>
+          </div>`;
+      }
+      return `
+        ${r.candidates.map((c, i) => `
+          <div class="card">
+            <div class="word" style="font-size:1.7rem">${esc(c.w)}<span class="wtype">${esc(c.t)}</span></div>
+            <p class="def" style="margin:8px 0 4px">${esc(c.d)}</p>
+            <button class="btn-primary" data-act="choose" data-index="${i}">Elegir esta</button>
+          </div>`).join('')}
+        <button class="btn-secondary" data-act="reroll">Mostrar otras palabras</button>
+        <button class="btn-ghost" data-act="customMode">Escribir mi propia palabra</button>`;
+    },
+
+    writing(st) {
+      const r = st.round;
+      if (st.me.isHost) {
+        // Sin la definición a la vista: así no la lee por error mientras los demás escriben.
+        return wordCard(st) + `
+          <button class="btn-secondary" data-act="closeWriting">Cerrar y pasar a leer</button>`;
+      }
+      if (!st.me.participant) return wordCard(st);
+      if (r.mySubmission) {
+        return wordCard(st) + `
+          <div class="card">
+            <div class="small muted">Tu definición · enviada ✓</div>
+            <p class="def" style="margin:6px 0 0">${esc(r.mySubmission)}</p>
+            <button class="btn-ghost" data-act="unsubmit">Editar</button>
+          </div>`;
+      }
+      return wordCard(st) + `
+        <div class="card">
+          <label for="deftext">Tu definición</label>
+          <textarea id="deftext" maxlength="240" placeholder="Dicho de una persona: …">${esc(S.draft)}</textarea>
+          <div class="counter" id="counter">${S.draft.length}/240</div>
+          <button class="btn-primary" data-act="submit">Enviar definición</button>
+        </div>`;
+    },
+
+    reading(st) {
+      const r = st.round;
+      if (st.me.isHost) {
+        return wordCard(st) + `
+          <div class="card">
+            <p class="muted small" style="margin-top:0">En este orden. La verdadera está marcada solo en tu pantalla: leé todas con el mismo tono.</p>
+            ${r.options.map((o, i) => `
+              <div class="opt${o.isReal ? ' real' : ''}">
+                <span class="num">${i + 1}</span><span class="txt">${esc(o.text)}</span>
+                ${o.isReal ? `<div class="meta"><span class="badge">verdadera</span></div>` : ''}
+              </div>`).join('')}
+            <button class="btn-primary" data-act="openVoting">Abrir la votación</button>
+          </div>`;
+      }
+      return wordCard(st);
+    },
+
+    voting(st) {
+      const r = st.round;
+      if (st.me.isHost) {
+        return wordCard(st) + `
+          <button class="btn-secondary" data-act="closeVoting">Cerrar la votación</button>`;
+      }
+      if (!st.me.participant) return wordCard(st);
+      return wordCard(st) + `
+        <div class="card">
+          <div id="options">
+            ${r.options.map((o, i) => `
+              <button class="opt${o.mine ? ' mine' : ''}${r.myVote === o.id ? ' selected' : ''}" data-act="vote" data-id="${o.id}" ${o.mine ? 'disabled' : ''}>
+                <span class="num">${i + 1}</span><span class="txt">${esc(o.text)}</span>
+                ${o.mine ? `<div class="meta">Esta es la tuya</div>` : ''}
+              </button>`).join('')}
+          </div>
+        </div>`;
+    },
+
+    voted(st) {
+      const r = st.round;
+      if (st.me.isHost) {
+        return wordCard(st) + `
+          <div class="card">
+            <h3>${r.pending && r.pending.length ? 'Votación cerrada' : 'Ya votaron todos'}</h3>
+            <button class="btn-primary" data-act="reveal">Mostrar los resultados</button>
+          </div>`;
+      }
+      return wordCard(st) + (st.me.isAdmin ? `<button class="btn-ghost" data-act="reveal">Mostrar los resultados yo (si el host no puede)</button>` : '');
+    },
+
+    results(st) {
+      const r = st.round;
+      const last = st.roundNumber >= st.totalRounds;
+      return `
+        <div class="card">
+          <h3>Así votaron <span class="muted" style="font-weight:400"><i>${esc(r.word)}</i></span></h3>
+          ${r.options.map((o, i) => {
+            const names = pills(o.voters);
+            const who = o.isReal
+              ? `<div class="line">${o.voters.length ? `<b>Acertaron:</b> ${names} <span class="pts">+1 cada uno</span>` : 'Nadie la acertó.'}</div>`
+              : `<div class="line">${o.voters.length ? `<b>Le creyeron:</b> ${names} <span class="pts">+${o.voters.length} para ${esc(o.authorName)}</span>` : 'Nadie le creyó.'}</div>`;
+            const head = o.isReal ? '<span class="badge">Verdadera</span>' : pill(o.authorName) + (o.mine ? ' <span class="muted small">(vos)</span>' : '');
+            return `
+            <div class="opt${o.isReal ? ' real' : ''}">
+              <div class="line" style="margin-bottom:6px">${head}</div>
+              <span class="txt">${esc(o.text)}</span>
+              <div class="who">${who}</div>
+            </div>`;
+          }).join('')}
+        </div>
+        <div class="card">
+          <h3>Tabla de posiciones</h3>
+          <ul class="list">${scoreList(st, r.delta)}</ul>
+          ${st.me.isHost || st.me.isAdmin ? `<button class="btn-primary" data-act="next">${last ? 'Ver el resultado final' : 'Siguiente ronda'}</button>` : ''}
+        </div>`;
+    },
+
+    finished(st) {
+      const sorted = st.players.slice().sort((a, b) => b.score - a.score);
+      const top = sorted.slice(0, 3);
+      const podiumOrder = [top[1], top[0], top[2]].filter(Boolean);
+      return `
+        <div class="card">
+          <h1 class="center">Fin del juego</h1>
+          <div class="podium">
+            ${podiumOrder.map((p) => `<div class="p"><div class="bar">${sorted.indexOf(p) + 1}º</div><div style="font-size:1.8rem;margin-top:6px">${p.emoji || ''}</div><div class="nm">${esc(p.name)}</div><div class="muted small">${p.score} pts</div></div>`).join('')}
+          </div>
+          <ul class="list">${scoreList(st)}</ul>
+        </div>
+        ${tomatoMention(st)}
+        ${st.history.length ? `<div class="card dark"><h3>Palabras de hoy</h3><p class="small" style="margin:0">${st.history.map((h) => `<i>${esc(h.word)}</i> (${pill(h.hostName)})`).join(' · ')}</p></div>` : ''}
+        ${st.me.isAdmin ? `
+          <button class="btn-primary" data-act="start">Jugar otra vez</button>
+          <button class="btn-ghost" data-act="toLobby">Volver a la sala</button>` : ''}`;
+    },
+  };
+
+  // Mención especial: quien más tomatazos recibió en la partida.
+  function tomatoMention(st) {
+    const max = Math.max(0, ...st.players.map((p) => p.hit || 0));
+    if (!max) return '';
+    const tops = st.players.filter((p) => (p.hit || 0) === max);
+    const quien = tops.length > 1 ? `Empate entre ${pills(tops.map((p) => p.name))}` : pill(tops[0].name);
+    return `<div class="card center">
+      <div style="font-size:2.6rem;line-height:1">🍅</div>
+      <h3 style="margin:6px 0 2px">Mención tomate</h3>
+      <p style="margin:0">${quien}: ${max === 1 ? 'un tomatazo' : `${max} tomatazos`} recibido${max === 1 ? '' : 's'}. ${tops.length > 1 ? 'Más apurados de la noche.' : 'La persona más apurada de la noche.'}</p>
+    </div>`;
+  }
+
+  function lobbyList(st) {
+    return st.players.map((p) => `
+      <li>
+        <span class="dot${p.online ? ' on' : ''}"></span>
+        <span class="name">${pill(p.name)}${p.isAdmin ? ' ★' : ''}</span>
+        ${p.online ? '' : '<span class="muted small">desconectado</span>'}
+        ${st.me.isAdmin && p.id !== st.me.id ? `<button class="btn-danger btn-sm" data-act="kick" data-id="${p.id}" data-name="${esc(p.name)}">Sacar</button>` : ''}
+      </li>`).join('');
+  }
+
+  function scoreList(st, delta) {
+    const sorted = st.players.slice().sort((a, b) => b.score - a.score);
+    return sorted.map((p, i) => `
+      <li>
+        <span class="muted">${i + 1}º</span>
+        <span class="name">${pill(p.name)}${p.isHost ? ' <span class="muted small">(host)</span>' : ''}</span>
+        ${delta && delta[p.id] ? `<span style="color:var(--ok);font-weight:800">+${delta[p.id]}</span>` : ''}
+        <b>${p.score}</b>
+      </li>`).join('');
+  }
+
+  function pendingText(r, verb = 'escribir') {
+    if (!r.pending || r.pending.length === 0) return 'Ya están todos. Un momento…';
+    return `Falta${r.pending.length > 1 ? 'n' : ''} ${verb}: ${pills(r.pending)}`;
+  }
+
+  function afterRender(st) {
+    if (st.phase === 'writing' && !st.me.isHost && !st.round.mySubmission && st.me.participant) {
+      const ta = $app.querySelector('#deftext');
+      if (ta && !('ontouchstart' in window)) ta.focus();
+    }
+  }
+
+  // Actualizaciones parciales sin tocar los campos de texto del usuario.
+  function patch(st) {
+    const r = st.round;
+    const pend = $app.querySelector('#pending');
+    if (pend && r) pend.innerHTML = pendingText(r, st.phase === 'voting' ? 'votar' : 'escribir');
+    if (st.phase === 'lobby') {
+      const l = $app.querySelector('#lobby-list'); if (l) l.innerHTML = lobbyList(st);
+      const rc = $app.querySelector('#rounds-count'); if (rc) rc.textContent = st.players.length * st.settings.cycles;
+      $app.querySelectorAll('#cycles button').forEach((b) => b.classList.toggle('on', Number(b.dataset.cycles) === st.settings.cycles));
+    }
+    if (st.phase === 'voting' && r && r.options) {
+      $app.querySelectorAll('#options .opt').forEach((b) => b.classList.toggle('selected', b.dataset.id === r.myVote));
+    }
+  }
+
+  // -------------------------------------------------------------------- boot
+  (async function boot() {
+    const prefill = cleanCode(new URLSearchParams(location.search).get('sala'));
+    if (S.session && prefill && prefill !== S.session.code) {
+      // Abrió el link de otra sala: dejamos la anterior.
+      saveSession(null);
+    }
+    if (S.session) {
+      render(); // muestra algo mientras valida
+      try {
+        S.state = await api('GET', `/api/rooms/${S.session.code}/state?token=${encodeURIComponent(S.session.token)}`);
+        S.view = 'room'; render(); connect();
+        return;
+      } catch (e) {
+        if (e.status === 403 || e.status === 404) { saveSession(null); S.homeMsg = 'Esa sala ya no existe. Podés crear o unirte a otra.'; }
+        else { S.view = 'room'; connect(); return; } // sin red: el SSE reintenta solo
+      }
+    }
+    S.view = 'home';
+    render();
+  })();
+})();
+</script>
+</body>
+</html>
