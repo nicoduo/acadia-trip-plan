@@ -329,8 +329,12 @@
     async share() {
       const url = `${location.origin}/?sala=${S.state.code}`;
       const text = `Entrá a jugar al Bleff, sala ${S.state.code}`;
+      // Siempre al portapapeles primero (tiene que ocurrir dentro del toque), después la hoja de compartir si la hay.
+      let copied = false;
+      try { await navigator.clipboard.writeText(url); copied = true; } catch {}
+      if (copied) toast('Link copiado al portapapeles.');
       if (navigator.share) { try { await navigator.share({ title: 'Bleff', text, url }); } catch {} return; }
-      try { await navigator.clipboard.writeText(url); toast('Link copiado.'); } catch { toast(url); }
+      if (!copied) toast(url);
     },
     settings(el) { act('settings', { cycles: Number(el.dataset.cycles) }); },
     start() { act('start'); },
@@ -778,7 +782,6 @@
         <div class="card">
           <p class="center muted small" style="margin:0">Código de la sala</p>
           <div class="bigcode">${esc(st.code)}</div>
-          <p class="link">${esc(url)}</p>
           <button class="cut btn-secondary" data-act="share">Compartir el link</button>
         </div>
         <div class="card">
