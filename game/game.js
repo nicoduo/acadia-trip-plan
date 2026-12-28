@@ -343,7 +343,7 @@ async function route(method, parts, query, body) {
       }
       if (g.players.length >= MAX_PLAYERS) throw bad('Esta partida está llena');
       const ownWord = cleanWord(body.word);
-      if (ownWord.length < 2) throw bad('Escribí una palabra para el bol');
+      if (ownWord.length < 2) throw bad('Escribí una palabra para el bowl');
       const p = {
         id: token(6), token: token(), name, alive: true, kills: 0,
         targetId: null, word: null, ownWord, joinedAt: Date.now(),
@@ -355,7 +355,7 @@ async function route(method, parts, query, body) {
 
     case 'setword': {
       const me = requirePlayer(g, body, query);
-      if (g.status !== 'lobby') throw bad('La partida ya empezó, la palabra ya está en el bol');
+      if (g.status !== 'lobby') throw bad('La partida ya empezó, la palabra ya está en el bowl');
       const w = cleanWord(body.word);
       if (w.length < 2) throw bad('Escribí una palabra');
       me.ownWord = w;

@@ -134,6 +134,7 @@
     const q = new URLSearchParams();
     if (token) q.set('token', token);
     if (hostKey) q.set('hostKey', hostKey);
+    const hadError = !!lastError;
     try {
       const next = await api('GET', `/api/game/${code}?${q}`);
       lastError = null;
@@ -141,13 +142,19 @@
       if (hostKey && !next.isHost) { hostKey = null; store.set(`tw:${code}:host`, null); }
       // If the token is stale (host kicked us, or game gone) drop it.
       if (token && !next.me) { token = null; store.set(`tw:${code}:token`, null); }
+      // Skip the redraw when the server state is identical: redrawing wipes half-typed fields.
+      const sig = JSON.stringify(next);
+      const unchanged = sig === lastSig && game !== null;
+      lastSig = sig;
       game = next;
+      if (unchanged && !hadError) return;
     } catch (e) {
       lastError = e.message;
       if (/No game/.test(e.message)) game = null;
     }
     render();
   }
+  let lastSig = null;
 
   function startPolling() {
     stopPolling();
@@ -167,10 +174,6 @@
     try { await navigator.clipboard.writeText(text); toast(label); }
     catch { prompt('Copiá esto:', text); }
   }
-  async function share(text, url) {
-    if (navigator.share) { try { await navigator.share({ text, url }); return; } catch {} }
-    copy(url, 'Link copiado');
-  }
   const joinUrl = () => `${location.origin}/game/${code}`;
   const byId = id => (game?.players || []).find(p => p.id === id);
   const fmtTime = t => new Date(t).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
@@ -181,7 +184,34 @@
   }
 
   // ---------- views ----------
+  // Redraws rebuild the whole page, so remember what the person is typing and
+  // where the cursor is, and put it back afterwards.
   function render() {
+    const typed = {};
+    for (const el of app.querySelectorAll('input, textarea, select')) {
+      const key = el.id || el.name;
+      if (key && el.value !== '' && el.value !== el.defaultValue) typed[key] = el.value;
+    }
+    const active = document.activeElement;
+    const focusKey = active && app.contains(active) ? (active.id || active.name) : null;
+    const sel = focusKey && 'selectionStart' in active ? [active.selectionStart, active.selectionEnd] : null;
+
+    renderNow();
+
+    for (const el of app.querySelectorAll('input, textarea, select')) {
+      const key = el.id || el.name;
+      if (key && key in typed) el.value = typed[key];
+    }
+    if (focusKey) {
+      const el = [...app.querySelectorAll('input, textarea, select')].find(x => (x.id || x.name) === focusKey);
+      if (el) {
+        el.focus({ preventScroll: true });
+        if (sel && 'setSelectionRange' in el) { try { el.setSelectionRange(sel[0], sel[1]); } catch {} }
+      }
+    }
+  }
+
+  function renderNow() {
     revealedGuard();
     if (!code) return renderHome();
     if (!game) return renderMissing();
@@ -267,7 +297,7 @@
         <form id="nameForm">
           <label class="small muted">Tu nombre (como te conocen tus amigos)</label>
           <input name="name" maxlength="24" autocomplete="given-name" placeholder="ej. Flor" required autofocus>
-          <label class="small muted" style="display:block;margin-top:14px">Tu palabra para el bol</label>
+          <label class="small muted" style="display:block;margin-top:14px">Tu palabra para el bowl</label>
           <input name="word" maxlength="40" autocomplete="off" placeholder="ej. jirafa, helicóptero, Rafa Nadal" required>
           <p class="muted small">Ni muy cotidiana ni muy extraña. Ojo: te puede tocar a vos.</p>
           <button class="cut primary" type="submit">Entrar a la partida ${esc(code)}</button>
@@ -306,7 +336,6 @@
         <div class="muted small" style="text-align:center">Para entrar: <b>${esc(location.host)}/game</b> y el código</div>
         <div class="codebox">${esc(code)}</div>
         <button class="cut primary" data-action="share">Compartir link</button>
-        <button class="ghost" data-action="copyhost">Copiar mi link de anfitrión (para abrir esto en otro dispositivo)</button>
       </div>
 
       ${me ? `<div class="banner ok">Vos también jugás como <b>${esc(me.name)}</b>.</div>${ownWordCard()}`
@@ -314,7 +343,7 @@
                  <p class="muted small">¿Querés jugar además de organizar?</p>
                  <form id="nameForm">
                    <input name="name" maxlength="24" placeholder="Tu nombre" required>
-                   <input name="word" maxlength="40" autocomplete="off" placeholder="Tu palabra para el bol" required>
+                   <input name="word" maxlength="40" autocomplete="off" placeholder="Tu palabra para el bowl" required>
                    <button class="cut primary" type="submit">Entrar</button>
                  </form>
                </div>`}
@@ -322,8 +351,8 @@
       ${playersCard(true)}
 
       <div class="card">
-        <h2 style="margin-top:0">El bol de palabras</h2>
-        <p class="muted small">Cada jugador ya puso una palabra al entrar (${game.bowlSize} en el bol). Si querés, agregá
+        <h2 style="margin-top:0">El bowl de palabras</h2>
+        <p class="muted small">Cada jugador ya puso una palabra al entrar (${game.bowlSize} en el bowl). Si querés, agregá
           palabras extra acá, una por línea. Se sortean todas juntas; nadie recibe la suya.</p>
         <details>
           <summary>Palabras extra (opcional)</summary>
@@ -356,7 +385,7 @@
     const me = game.me;
     if (!me || game.status !== 'lobby') return '';
     return `<div class="card">
-      <div class="muted small">Tu palabra para el bol</div>
+      <div class="muted small">Tu palabra para el bowl</div>
       <form id="wordForm" class="row" style="margin-top:6px">
         <input name="word" maxlength="40" autocomplete="off" value="${esc(me.ownWord || '')}" required>
         <button class="cut inline" type="submit">Cambiar</button>
@@ -536,7 +565,7 @@
     alert(
 `LA PALABRA ASESINA
 
-1. Cada uno entra desde el celular con el código, pone su nombre y una palabra para el bol: ni muy cotidiana ni muy extraña (jirafa, helicóptero, Rafa Nadal). Ojo, te puede tocar a vos.
+1. Cada uno entra desde el celular con el código, pone su nombre y una palabra para el bowl: ni muy cotidiana ni muy extraña (jirafa, helicóptero, Rafa Nadal). Ojo, te puede tocar a vos.
 2. Cuando el anfitrión arranca, se sortean los papeles: te toca un OBJETIVO secreto y una PALABRA secreta.
 3. A cenar. Hacé que tu objetivo diga tu palabra en una charla normal. No vale decirle la palabra ni "decí jirafa".
 4. Cuando la dice, tocá "¡la dijo!": confirma desde su celular y queda eliminado. Vos heredás sus papeles: a por el siguiente.
@@ -554,8 +583,7 @@
     e.preventDefault();
     const a = el.dataset.action;
     if (a === 'rules') return rules();
-    if (a === 'share') return share(`Sumate a mi partida de La Palabra Asesina, código ${code}`, joinUrl());
-    if (a === 'copyhost') return copy(`${joinUrl()}?host=${hostKey}`, 'Link de anfitrión copiado');
+    if (a === 'share') return copy(joinUrl(), 'Link copiado');
     if (a === 'copyrejoin') return copy(`${joinUrl()}?t=${el.dataset.token}`, 'Link copiado');
     if (a === 'savewords') return run(async () => { await act('words', { words: (wordsDraft ?? '').split('\n') }); wordsDraft = null; toast('Palabras guardadas'); });
     if (a === 'resetwords') { wordsDraft = null; return run(() => act('words', { words: [] })); }
