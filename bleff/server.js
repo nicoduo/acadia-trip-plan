@@ -592,6 +592,11 @@ setInterval(() => { prune(); scheduleSave(); }, 60 * 60 * 1000).unref();
 // ---------------------------------------------------------------------------
 
 const INDEX = fs.readFileSync(path.join(__dirname, 'public', 'index.html'));
+// Estilo compartido con los otros juegos; la fuente es ../estilo (ver estilo/README.md).
+const ASSETS = {
+  '/figurita.css': { type: 'text/css; charset=utf-8', body: fs.readFileSync(path.join(__dirname, 'public', 'figurita.css')) },
+  '/figurita.js': { type: 'text/javascript; charset=utf-8', body: fs.readFileSync(path.join(__dirname, 'public', 'figurita.js')) },
+};
 
 function json(res, status, obj) {
   const body = JSON.stringify(obj);
@@ -635,13 +640,14 @@ async function handle(req, res) {
 
   if (parts[0] !== 'api') {
     if (req.method !== 'GET' && req.method !== 'HEAD') { res.writeHead(405); return res.end(); }
+    const asset = Object.hasOwn(ASSETS, u.pathname) ? ASSETS[u.pathname] : { type: 'text/html; charset=utf-8', body: INDEX };
     res.writeHead(200, {
-      'Content-Type': 'text/html; charset=utf-8',
-      'Content-Length': INDEX.length,
+      'Content-Type': asset.type,
+      'Content-Length': asset.body.length,
       'Cache-Control': 'no-cache',
       'X-Content-Type-Options': 'nosniff',
     });
-    return res.end(req.method === 'HEAD' ? undefined : INDEX);
+    return res.end(req.method === 'HEAD' ? undefined : asset.body);
   }
 
   // GET /api/emojis -> lista de emojis disponibles

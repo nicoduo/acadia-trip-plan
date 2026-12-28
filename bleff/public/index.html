@@ -1,229 +1,167 @@
 <!DOCTYPE html>
-<html lang="es">
+<html lang="es" data-palette="kiosco">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#1c1b33">
+<meta name="theme-color" content="#f4412f">
 <title>Bleff</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@75..100,400..800&family=Sansita+Swashed:wght@700;900&display=swap">
+<link rel="stylesheet" href="/figurita.css">
+<script src="/figurita.js" defer></script>
 <style>
-  :root {
-    --bg: #1c1b33;
-    --bg2: #26254a;
-    --card: #fff8ec;
-    --card2: #f3e9d6;
-    --ink: #221f33;
-    --muted: #6d6880;
-    --muted-on-dark: #a9a5c6;
-    --accent: #f5a63b;
-    --accent-ink: #3b2600;
-    --ok: #2f9e6a;
-    --bad: #d6455d;
-    --real: #e4f7ec;
-    --real-ink: #176a44;
-    --radius: 18px;
-    --shadow: 0 10px 30px rgba(0,0,0,.25);
-    font-size: 17px;
-  }
+  :root { --muted: var(--soft); --ok: #17614a; --bad: var(--ink); --line: color-mix(in srgb, var(--ink) 16%, transparent); font-size: 17px; }
   * { box-sizing: border-box; }
   html, body { margin: 0; min-height: 100%; }
-  body {
-    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
-    background: radial-gradient(1200px 600px at 50% -10%, #35336a 0%, var(--bg) 60%);
-    color: #fff;
-    -webkit-text-size-adjust: 100%;
-    padding-bottom: env(safe-area-inset-bottom);
-  }
-  #app { max-width: 560px; margin: 0 auto; padding: 14px 14px 40px; }
+  body { font-family: var(--text); background: var(--field); color: var(--on); -webkit-text-size-adjust: 100%;
+    padding-bottom: env(safe-area-inset-bottom); }
+  #app { max-width: 560px; margin: 0 auto; padding: 14px 16px 40px; }
 
-  header { display: flex; align-items: center; gap: 10px; padding: 6px 2px 14px; }
-  .logo { font-weight: 900; font-size: 1.5rem; letter-spacing: -.02em; }
-  .logo span { color: var(--accent); }
+  header { position: relative; display: flex; align-items: center; gap: 10px; padding: 6px 2px 14px; }
+  .logo { font: 900 2.3rem/1 var(--title); }
+  .hero { width: min(290px, 74%); margin: 0 auto 14px; }
   .spacer { flex: 1; }
-  .codepill {
-    background: var(--bg2); border: 1px solid rgba(255,255,255,.12); border-radius: 999px; color: #fff;
-    padding: 6px 12px; font-weight: 700; letter-spacing: .12em; font-size: .95rem; width: auto; margin: 0; font-family: inherit;
-  }
-  .codepill::after { content: ' ▾'; letter-spacing: 0; opacity: .6; }
-  .stock { font-weight: 800; font-size: .95rem; margin-right: 10px; white-space: nowrap; }
-  .stock.empty { opacity: .45; }
-  .menu { position: absolute; right: 16px; top: 58px; z-index: 40; background: #fff; color: var(--ink); border-radius: 14px;
-    box-shadow: 0 12px 40px rgba(0,0,0,.4); padding: 6px; min-width: 220px; display: none; }
+  .codepill { background: var(--ink); color: #fff; border: 0; border-radius: 999px; padding: 9px 16px; min-height: 44px; margin: 0; width: auto;
+    font: 900 1.15rem/1 var(--title); letter-spacing: .04em; }
+  .codepill::after { content: ' ▾'; font-family: var(--text); }
+  .stock { font-weight: 800; font-size: .95rem; margin-right: 6px; white-space: nowrap; }
+  .stock.empty { opacity: .6; }
+  .menu { position: absolute; right: 0; top: 62px; z-index: 40; background: var(--ink); color: #fff; border-radius: 28px; padding: 10px; min-width: 240px; display: none; }
   .menu.open { display: block; }
-  .menu button { display: block; width: 100%; text-align: left; margin: 0; padding: 12px 14px; border-radius: 10px; background: none; color: var(--ink); font-size: 1rem; }
-  .menu button:active { background: #f1ebdd; }
-  .menu .sep { height: 1px; background: #eee5d3; margin: 4px 6px; }
-  .menu .small { padding: 8px 14px 4px; }
-  header { position: relative; }
-  .dot { width: 10px; height: 10px; border-radius: 50%; background: var(--bad); display: inline-block; }
-  .dot.on { background: var(--ok); }
+  .menu button { display: block; width: 100%; text-align: left; margin: 0; padding: 12px 16px; min-height: 46px; border-radius: 20px; background: none; border: 0; color: #fff !important; font-size: 1rem; }
+  .menu button:active { background: rgba(255,255,255,.16); }
+  .menu .sep { height: 1.5px; background: rgba(255,255,255,.22); margin: 6px 16px; }
+  .menu .small { padding: 8px 16px 4px; color: #fff; }
+  .dot { width: 11px; height: 11px; border-radius: 50%; border: 2px solid currentColor; display: inline-block; flex: none; }
+  .dot.on { background: currentColor; }
 
-  .card {
-    background: var(--card); color: var(--ink); border-radius: var(--radius);
-    padding: 18px; margin-bottom: 14px; box-shadow: var(--shadow);
-  }
-  .card.soft { background: var(--card2); box-shadow: none; }
-  .card.dark { background: var(--bg2); color: #fff; box-shadow: none; border: 1px solid rgba(255,255,255,.1); }
-  h1, h2, h3 { margin: 0 0 10px; line-height: 1.2; }
-  h1 { font-size: 1.6rem; } h2 { font-size: 1.25rem; } h3 { font-size: 1.05rem; }
+  .card { background: var(--paper); color: var(--ink); --muted: var(--soft-ink); border-radius: 32px; padding: 22px 20px; margin-bottom: 16px; }
+  .card.soft, .card.dark { background: var(--ink); color: #fff; }
+  .dark .muted, .dark summary { color: #fff; }
+  h1, h2, h3 { font-family: var(--title); font-weight: 900; margin: 0 0 10px; line-height: 1.06; }
+  h1 { font-size: 2rem; } h2 { font-size: 1.6rem; } h3 { font-size: 1.35rem; }
   p { margin: 0 0 10px; line-height: 1.45; }
   .muted { color: var(--muted); }
-  .dark .muted { color: var(--muted-on-dark); }
-  .small { font-size: .88rem; }
+  .small { font-size: .9rem; }
   .center { text-align: center; }
 
-  label { display: block; font-weight: 700; font-size: .9rem; margin: 10px 0 6px; }
-  input, textarea, select {
-    width: 100%; font: inherit; font-size: 1.05rem; padding: 12px 14px; border-radius: 12px;
-    border: 2px solid #d9cfb9; background: #fff; color: var(--ink); outline: none;
-  }
-  input:focus, textarea:focus { border-color: var(--accent); }
-  textarea { min-height: 120px; resize: vertical; line-height: 1.4; }
-  input.code { text-transform: uppercase; letter-spacing: .3em; font-weight: 800; text-align: center; font-size: 1.4rem; }
+  label { display: block; font-weight: 700; font-size: .95rem; margin: 12px 0 6px; }
+  input, textarea, select { width: 100%; min-width: 0; font: inherit; font-size: 1.05rem; padding: 12px 20px; border-radius: 999px;
+    border: 2px solid var(--ink); background: #fff; color: var(--ink); outline: none; }
+  input:focus, textarea:focus { outline: 3px solid var(--pop); outline-offset: 1px; }
+  input::placeholder, textarea::placeholder { color: color-mix(in srgb, var(--ink) 72%, #fff); opacity: 1; }
+  textarea { min-height: 120px; resize: vertical; line-height: 1.4; border-radius: 26px; }
+  input.code { text-transform: uppercase; letter-spacing: .12em; font: 900 1.9rem/1.1 var(--title); text-align: center; }
 
-  button {
-    font: inherit; font-weight: 800; border: 0; border-radius: 14px; padding: 14px 18px;
-    cursor: pointer; width: 100%; margin-top: 10px; -webkit-tap-highlight-color: transparent;
-    transition: transform .05s ease, filter .15s ease;
-  }
-  button:active { transform: scale(.985); }
-  button:disabled { opacity: .45; cursor: default; }
-  .btn-primary { background: var(--accent); color: var(--accent-ink); }
-  .btn-secondary { background: #e9dfca; color: var(--ink); }
-  .dark .btn-secondary { background: rgba(255,255,255,.1); color: #fff; }
-  .btn-ghost { background: transparent; color: var(--muted); font-weight: 600; padding: 10px; }
-  .dark .btn-ghost { color: var(--muted-on-dark); }
-  .btn-danger { background: transparent; color: var(--bad); font-weight: 700; }
-  .btn-sm { width: auto; padding: 8px 12px; font-size: .85rem; margin: 0; border-radius: 10px; }
+  button { font: inherit; font-weight: 800; border: 0; padding: 12px 24px; min-height: 60px; cursor: pointer; width: 100%; margin-top: 14px;
+    -webkit-tap-highlight-color: transparent; }
+  button:disabled { opacity: .5; cursor: default; }
+  button:focus-visible { outline: 3px solid currentColor; outline-offset: 3px; }
+  .btn-primary { --cut: var(--cut-pop); color: var(--on-pop); }
+  .btn-secondary { --cut: var(--cut-ink); color: #fff; }
+  .btn-ghost, .btn-danger { background: none; color: inherit; font-weight: 700; padding: 10px; min-height: 46px; border-radius: 20px; line-height: 1.25;
+    text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 4px; }
+  .btn-sm { width: auto; padding: 8px 14px; min-height: 44px; font-size: .92rem; margin: 0; --k: .9; }
   .row { display: flex; gap: 10px; align-items: center; }
   .row > * { margin-top: 0; }
 
-  .word {
-    font-family: Georgia, "Times New Roman", serif; font-style: italic; font-weight: 700;
-    font-size: 2.3rem; line-height: 1.1; letter-spacing: -.01em; word-break: break-word;
-  }
-  .wtype { font-size: .95rem; color: var(--muted); font-style: normal; margin-left: .35em; font-family: inherit; font-weight: 600; }
-  .def { font-family: Georgia, "Times New Roman", serif; font-size: 1.1rem; line-height: 1.45; }
-
-  .players { display: flex; flex-wrap: wrap; gap: 8px; margin: 2px 0 14px; }
-  .chip {
-    display: inline-flex; align-items: center; gap: 6px; background: var(--bg2); border-radius: 999px;
-    padding: 6px 12px 6px 8px; font-size: .9rem; border: 1px solid rgba(255,255,255,.1);
-  }
-  .chip .dot { width: 8px; height: 8px; }
-  .chip .score { background: rgba(255,255,255,.12); border-radius: 999px; padding: 1px 7px; font-weight: 800; font-size: .8rem; }
-  .chip.host { border-color: var(--accent); }
-  .chip .tag { font-size: .7rem; text-transform: uppercase; letter-spacing: .06em; color: var(--accent); font-weight: 800; }
-  .chip.done { border-color: var(--ok); }
+  .word { font: 900 2.7rem/1 var(--title); overflow-wrap: anywhere; }
+  .wtype { font: 600 1rem/1.2 var(--text); color: var(--muted); margin-left: .5em; }
+  .def { font-size: 1.1rem; line-height: 1.45; }
 
   ul.list { list-style: none; padding: 0; margin: 0; }
-  ul.list li { display: flex; align-items: center; gap: 10px; padding: 10px 0; border-bottom: 1px solid rgba(0,0,0,.07); }
-  ul.list li:last-child { border-bottom: 0; }
-  ul.list .name { flex: 1; font-weight: 700; }
+  ul.list li { display: flex; align-items: center; gap: 10px; padding: 9px 0; min-height: 48px; }
+  ul.list li + li { border-top: 1.5px solid var(--line); }
+  ul.list .name { flex: 1; min-width: 0; font-weight: 700; }
 
-  .opt {
-    display: block; width: 100%; text-align: left; background: #fff; color: var(--ink); border: 2px solid #e2d9c4;
-    border-radius: 14px; padding: 14px; margin-top: 10px; font-weight: 500; line-height: 1.4; position: relative;
-  }
-  .opt .num {
-    display: inline-flex; width: 26px; height: 26px; border-radius: 50%; background: var(--bg2); color: #fff;
-    align-items: center; justify-content: center; font-weight: 800; font-size: .85rem; margin-right: 8px; flex: none;
-  }
-  .opt .txt { font-family: Georgia, "Times New Roman", serif; font-size: 1.05rem; }
-  .opt.selected { border-color: var(--accent); background: #fff4e0; }
-  .opt.mine { opacity: .6; }
-  .opt.real { border-color: var(--ok); background: var(--real); }
-  .opt .meta { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-top: 8px; font-size: .85rem; color: var(--muted); }
-  .opt .badge { background: var(--real-ink); color: #fff; border-radius: 999px; padding: 2px 9px; font-weight: 800; font-size: .75rem; }
-  .opt .badge.author { background: var(--bg2); }
-  .opt .pts { margin-left: auto; font-weight: 900; color: var(--ok); font-size: 1.05rem; }
-  .opt .who { margin-top: 10px; padding-top: 8px; border-top: 1px dashed rgba(0,0,0,.12); font-size: .9rem; color: var(--muted); line-height: 1.5; }
-  .opt .who b { color: var(--ink); }
+  .opt { display: block; width: 100%; text-align: left; background: var(--tint); color: var(--ink); border: 0; border-radius: 26px; padding: 15px 18px;
+    margin-top: 10px; font-weight: 500; line-height: 1.4; position: relative; }
+  .opt .num { display: inline-flex; width: 28px; height: 28px; border-radius: 50%; background: var(--ink); color: #fff; align-items: center;
+    justify-content: center; font-weight: 800; font-size: .9rem; margin-right: 8px; flex: none; }
+  .opt .txt { font-size: 1.05rem; }
+  .opt.selected { background: var(--pop); color: var(--on-pop); font-weight: 700; }
+  .opt.mine { opacity: .7; }
+  .opt.real { min-height: 104px; padding-right: 108px; }
+  .opt.real fig-seal { position: absolute; right: 12px; top: 10px; width: 88px; }
+  .opt .meta { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-top: 8px; font-size: .9rem; color: inherit; }
+  .opt .badge { background: var(--ink); color: #fff; border-radius: 999px; padding: 3px 12px; font-weight: 800; font-size: .85rem; }
+  .opt .who { margin-top: 10px; padding-top: 9px; border-top: 1.5px solid var(--line); font-size: .92rem; line-height: 1.6; }
+  .opt.real .who { margin-right: -90px; }
   .opt .who .line + .line { margin-top: 2px; }
   .opt .who .pts { margin-left: 6px; color: var(--ok); font-weight: 800; white-space: nowrap; }
-  .opt.real .who { border-top-color: rgba(23,106,68,.25); }
-  .pill { display: inline-flex; align-items: center; gap: 4px; background: rgba(120,110,160,.18); border-radius: 999px;
-    padding: 1px 9px 1px 5px; font-weight: 600; white-space: nowrap; vertical-align: baseline; line-height: 1.4; }
+  .pill { display: inline-flex; align-items: center; gap: 5px; background: var(--tint); color: var(--ink); border-radius: 999px; padding: 2px 11px 2px 7px;
+    font-weight: 700; white-space: nowrap; vertical-align: baseline; line-height: 1.4; }
   .pill .em { font-size: 1.05em; }
-  .dark .pill, .guide .pill, .chip .pill { background: rgba(255,255,255,.14); }
-  .guide.turn .pill { background: rgba(0,0,0,.14); }
-  .emoji-btn { width: 54px; flex: none; font-size: 1.6rem; padding: 6px 0; margin: 0; background: #fff; border: 2px solid #d9cfb9; border-radius: 12px; line-height: 1.2; }
+  .dark .pill { background: rgba(255,255,255,.18); color: #fff; }
+  .opt .pill { background: #fff; }
+  .emoji-btn { width: 56px; min-height: 56px; flex: none; font-size: 1.6rem; padding: 0; margin: 0; background: var(--tint); border-radius: 50%; line-height: 1; }
   .emoji-grid { display: grid; grid-template-columns: repeat(8, 1fr); gap: 4px; margin-top: 10px; }
-  .emoji-grid button { margin: 0; padding: 6px 0; font-size: 1.4rem; background: #fff; border: 2px solid transparent; border-radius: 10px; line-height: 1.2; }
-  .emoji-grid button.on { border-color: var(--accent); background: #fff4e0; }
+  .emoji-grid button { margin: 0; padding: 0; min-height: 0; aspect-ratio: 1; font-size: 1.4rem; background: none; border-radius: 50%; line-height: 1; }
+  .emoji-grid button.on { background: var(--pop); }
 
-  .segment { display: flex; background: #e9dfca; border-radius: 12px; padding: 4px; gap: 4px; margin-top: 6px; }
-  .segment button { margin: 0; padding: 10px; background: transparent; color: var(--ink); border-radius: 9px; font-weight: 700; }
-  .segment button.on { background: #fff; box-shadow: 0 1px 3px rgba(0,0,0,.15); }
+  .segment { display: flex; background: var(--tint); border-radius: 999px; padding: 5px; gap: 4px; margin-top: 6px; }
+  .segment button { margin: 0; padding: 8px; min-height: 46px; background: transparent; color: var(--ink); border-radius: 999px; font: 900 1.3rem/1 var(--title); }
+  .segment button.on { background: var(--ink); color: #fff; }
 
-  .bigcode { font-size: 3rem; font-weight: 900; letter-spacing: .25em; text-align: center; margin: 4px 0 2px; padding-left: .25em; }
-  .link { word-break: break-all; font-size: .85rem; color: var(--muted); text-align: center; }
+  .bigcode { font: 900 4rem/1 var(--title); letter-spacing: .04em; text-align: center; margin: 6px 0 8px; }
+  .link { word-break: break-all; font-size: .9rem; color: var(--muted); text-align: center; }
 
-  .counter { text-align: right; font-size: .8rem; color: var(--muted); margin-top: 4px; }
+  .counter { text-align: right; font-size: .85rem; color: var(--muted); margin-top: 4px; }
   .pending { font-size: .9rem; color: var(--muted); margin-top: 10px; }
 
-  .guide {
-    display: flex; align-items: flex-start; gap: 10px; border-radius: 14px; padding: 12px 14px; margin-bottom: 14px;
-    background: var(--bg2); border: 1px solid rgba(255,255,255,.12); color: #fff; line-height: 1.35;
-  }
-  .guide .tag { flex: none; font-size: .72rem; text-transform: uppercase; letter-spacing: .08em; font-weight: 900;
-    padding: 3px 8px; border-radius: 999px; background: rgba(255,255,255,.14); margin-top: 1px; }
-  .guide.turn { background: var(--accent); color: var(--accent-ink); border-color: transparent; font-weight: 700; }
-  .guide.turn .tag { background: rgba(0,0,0,.18); }
-  .guide .body { flex: 1; }
+  .guide { display: flex; align-items: flex-start; gap: 12px; border-radius: 28px; padding: 14px 18px; margin-bottom: 16px; background: var(--paper); color: var(--ink); line-height: 1.4; }
+  .guide .tag { flex: none; font: 900 1.12rem/1.25 var(--title); }
+  .guide.turn { background: var(--ink); color: #fff; font-weight: 600; }
+  .guide .body { flex: 1; min-width: 0; }
   .guide .tagcol { display: flex; flex-direction: column; align-items: center; gap: 7px; flex: none; }
   .dots { display: inline-flex; gap: 4px; height: 6px; }
   .dots i { width: 6px; height: 6px; border-radius: 50%; background: currentColor; opacity: .35; animation: dots 1.2s infinite ease-in-out; }
   .dots i:nth-child(2) { animation-delay: .2s; } .dots i:nth-child(3) { animation-delay: .4s; }
   @keyframes dots { 0%, 80%, 100% { opacity: .25; transform: translateY(0); } 40% { opacity: 1; transform: translateY(-3px); } }
-  .sheet-bg { position: fixed; inset: 0; background: rgba(10,8,24,.55); z-index: 45; display: flex; align-items: flex-end; justify-content: center; }
-  .sheet { background: var(--card); color: var(--ink); width: 100%; max-width: 520px; border-radius: 22px 22px 0 0; padding: 16px 16px calc(16px + env(safe-area-inset-bottom)); }
+  .sheet-bg { position: fixed; inset: 0; background: color-mix(in srgb, var(--ink) 60%, transparent); z-index: 45; display: flex; align-items: flex-end; justify-content: center; }
+  .sheet { background: var(--paper); color: var(--ink); width: 100%; max-width: 520px; border-radius: 36px 36px 0 0; padding: 22px 18px calc(16px + env(safe-area-inset-bottom)); }
   .sheet h3 { margin: 0 0 4px; }
   /* Botón flotante: fuera del flujo, no mueve nada al aparecer. */
-  .hurry { position: fixed; right: 16px; bottom: calc(16px + env(safe-area-inset-bottom)); z-index: 30; width: auto; margin: 0;
-    padding: 12px 18px; font-size: 1rem; border-radius: 999px; background: #fff; color: var(--ink); border: 2px solid var(--bad);
-    font-weight: 900; box-shadow: 0 8px 24px rgba(0,0,0,.35); animation: popin .35s ease; }
-  .hurry:disabled { opacity: .6; }
-  #room { padding-bottom: 76px; } /* lugar para el botón flotante */
+  .hurry { position: fixed; right: 16px; bottom: calc(16px + env(safe-area-inset-bottom)); z-index: 30; width: auto; margin: 0; --cut: var(--cut-pop); color: var(--on-pop);
+    font-size: 1.05rem; animation: popin .35s ease; }
+  .hurry:disabled { opacity: .75; }
+  #room { padding-bottom: 86px; } /* lugar para el botón flotante */
   @keyframes popin { from { transform: scale(.6); opacity: 0; } to { transform: scale(1); opacity: 1; } }
   #tomato { position: fixed; inset: 0; z-index: 50; touch-action: none; }
   #tomato canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
   #tomato .fly { position: absolute; font-size: 48px; line-height: 1; pointer-events: none;
     transform: translate(-50%, -50%) translate(var(--dx), var(--dy)) scale(.25) rotate(-40deg); animation: fly .5s cubic-bezier(.3,.6,.6,1) forwards; }
   @keyframes fly { to { transform: translate(-50%, -50%) translate(0, 0) scale(3.2) rotate(360deg); } }
-  #tomato .cap { position: absolute; transform: translate(-50%, -50%); background: rgba(20,16,40,.85); color: #fff;
+  #tomato .cap { position: absolute; transform: translate(-50%, -50%); background: color-mix(in srgb, var(--ink) 90%, transparent); color: #fff;
     padding: 8px 14px; border-radius: 999px; font-weight: 800; white-space: nowrap; opacity: 0; animation: capin .4s .45s ease forwards, capout .5s 4s ease forwards; pointer-events: none; }
   @keyframes capout { to { opacity: 0; } }
   #tomato .hint { position: absolute; left: 50%; bottom: 12%; transform: translateX(-50%); color: #fff; font-weight: 700; opacity: 0; white-space: nowrap;
-    background: rgba(20,16,40,.7); padding: 6px 12px; border-radius: 999px; animation: capin .4s 1.2s ease forwards; pointer-events: none; }
+    background: color-mix(in srgb, var(--ink) 85%, transparent); padding: 6px 12px; border-radius: 999px; animation: capin .4s 1.2s ease forwards; pointer-events: none; }
   @keyframes capin { to { opacity: 1; } }
   #tomato.out { transition: opacity .6s; opacity: 0; pointer-events: none; }
   body.shake { animation: shake .4s ease; }
   @keyframes shake { 0%,100% { transform: none; } 20% { transform: translate(-6px, 3px); } 40% { transform: translate(6px, -4px); } 60% { transform: translate(-4px, 2px); } 80% { transform: translate(3px, -2px); } }
-  .banner { background: var(--bad); color: #fff; text-align: center; padding: 8px; border-radius: 10px; margin-bottom: 12px; font-weight: 700; font-size: .9rem; }
-  .toast {
-    position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); background: #111; color: #fff;
-    padding: 12px 18px; border-radius: 12px; font-weight: 600; max-width: 90vw; box-shadow: var(--shadow);
-    opacity: 0; pointer-events: none; transition: opacity .2s; z-index: 10;
-  }
+  .banner { background: var(--ink); color: #fff; text-align: center; padding: 11px 18px; border-radius: 999px; margin-bottom: 14px; font-weight: 700; font-size: .95rem; }
+  .toast { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); background: var(--ink); color: #fff; padding: 13px 22px; border-radius: 26px;
+    font-weight: 600; max-width: 90vw; opacity: 0; pointer-events: none; transition: opacity .2s; z-index: 60; }
   .toast.show { opacity: 1; }
 
-  .spin { display: inline-block; width: 14px; height: 14px; border: 2px solid rgba(255,255,255,.3); border-top-color: #fff; border-radius: 50%; animation: spin .8s linear infinite; vertical-align: -2px; margin-right: 6px; }
+  .spin { display: inline-block; width: 14px; height: 14px; border: 2px solid rgba(255,255,255,.35); border-top-color: #fff; border-radius: 50%; animation: spin .8s linear infinite; vertical-align: -2px; margin-right: 6px; }
   @keyframes spin { to { transform: rotate(360deg); } }
-  .pulse { animation: pulse 1.6s ease-in-out infinite; }
-  @keyframes pulse { 0%,100% { opacity: 1 } 50% { opacity: .5 } }
 
-  .podium { display: flex; align-items: flex-end; justify-content: center; gap: 10px; margin: 10px 0 16px; }
-  .podium .p { flex: 1; text-align: center; }
-  .podium .bar { background: var(--accent); border-radius: 10px 10px 0 0; color: var(--accent-ink); font-weight: 900; font-size: 1.4rem; display: flex; align-items: flex-end; justify-content: center; padding-bottom: 8px; }
-  .podium .p:nth-child(1) .bar { height: 70px; background: #d6cbb3; }
-  .podium .p:nth-child(2) .bar { height: 100px; }
-  .podium .p:nth-child(3) .bar { height: 55px; background: #d8a46c; }
-  .podium .nm { font-weight: 800; margin-top: 6px; font-size: .95rem; word-break: break-word; }
+  .podium { display: flex; align-items: flex-end; justify-content: center; gap: 10px; margin: 14px 0 16px; }
+  .podium .p { flex: 1; min-width: 0; text-align: center; }
+  .podium .bar { background: var(--tint); border-radius: 28px; font: 900 1.7rem/1 var(--title); display: flex; align-items: center; justify-content: center; }
+  .podium .p:nth-child(1) .bar { height: 78px; }
+  .podium .p:nth-child(2) .bar { height: 116px; background: var(--ink); color: #fff; }
+  .podium .p:nth-child(3) .bar { height: 60px; }
+  .podium .nm { font-weight: 800; margin-top: 6px; overflow-wrap: anywhere; }
 
-  details { margin-top: 6px; }
-  summary { cursor: pointer; font-weight: 700; color: var(--muted); }
+  details { margin-top: 2px; }
+  summary { cursor: pointer; font-weight: 700; padding: 4px 0; }
   details p { margin-top: 8px; }
-  .footer-actions { margin-top: 24px; text-align: center; }
+  @media (prefers-reduced-motion: reduce) { .dots i, .hurry, body.shake { animation: none; } }
 </style>
 </head>
 <body>
@@ -408,7 +346,7 @@
       const box = $app.querySelector('#lookup');
       if (!w) return toast('Escribí una palabra.');
       busy(el, true);
-      box.innerHTML = `<p class="muted small" style="margin-top:10px"><span class="spin" style="border-color:rgba(0,0,0,.15);border-top-color:#333"></span>Buscando…</p>`;
+      box.innerHTML = `<p class="muted small" style="margin-top:10px"><span class="spin" style="border-color:color-mix(in srgb, var(--ink) 20%, transparent);border-top-color:var(--ink)"></span>Buscando…</p>`;
       try {
         const d = await api('GET', `/api/define?w=${encodeURIComponent(w)}`);
         const head = d.exact ? '' : `<p class="muted small" style="margin:10px 0 0">No está tal cual; encontré <b>${esc(d.word)}</b>.</p>`;
@@ -511,8 +449,9 @@
     const mode = S.homeMode || (prefill ? 'join' : 'create');
     S.screenKey = null;
     $app.innerHTML = `
-      <header><div class="logo">Ble<span>ff</span></div></header>
+      <header><div class="logo">Bleff</div></header>
       ${S.homeMsg ? `<div class="banner">${esc(S.homeMsg)}</div>` : ''}
+      <fig-seal class="hero" a="mouth" b="nose"></fig-seal>
       <div class="card">
         <h1>El juego de las definiciones inventadas</h1>
         <p class="muted">Una palabra rara, varias definiciones, una sola verdadera. Engañá a tu familia y adiviná la real.</p>
@@ -526,7 +465,7 @@
           <input id="name" maxlength="20" autocomplete="off" value="${esc(name)}" placeholder="Cómo te ven los demás">
         </div>
         ${S.emojiOpen ? emojiGrid(S.emoji) : '<p class="muted small" style="margin:6px 0 0">Tocá el emoji para elegir otro.</p>'}
-        <button class="btn-primary" data-act="create">Crear sala</button>
+        <button class="cut btn-primary" data-act="create">Crear sala</button>
         <button class="btn-ghost" data-act="showJoin">Ya tengo un código</button>
       </div>` : `
       <div class="card" data-enter="join">
@@ -539,7 +478,7 @@
           <input id="jname" maxlength="20" autocomplete="off" value="${esc(name)}" placeholder="Cómo te ven los demás">
         </div>
         ${S.emojiOpen ? emojiGrid(S.emoji) : '<p class="muted small" style="margin:6px 0 0">Tocá el emoji para elegir otro.</p>'}
-        <button class="btn-primary" data-act="join">Entrar</button>
+        <button class="cut btn-primary" data-act="join">Entrar</button>
         <button class="btn-ghost" data-act="showCreate">Quiero crear una sala</button>
       </div>`}
       <div class="card dark">
@@ -557,7 +496,7 @@
       S.screenKey = null;
       $app.innerHTML = `
         <header>
-          <div class="logo">Ble<span>ff</span></div>
+          <div class="logo">Bleff</div>
           <div class="spacer"></div>
           <span id="stock" class="stock" title="Tomates que te quedan en esta partida"></span>
           <button class="codepill" data-act="menu" aria-haspopup="true">${esc(st.code)}</button>
@@ -567,7 +506,7 @@
             <button data-act="share">Compartir el link</button>
             <button data-act="toggleEmoji">Cambiar mi emoji</button>
             <div class="sep"></div>
-            <button data-act="leave" style="color:var(--bad)">Salir de la sala</button>
+            <button data-act="leave" >Salir de la sala</button>
           </div>
         </header>
         <div id="offline" class="banner" style="display:${S.connected ? 'none' : ''}"><span class="spin"></span>Reconectando…</div>
@@ -666,7 +605,7 @@
     if (waitKey && !canHurry) guideTimer = setTimeout(() => { if (S.state) renderGuide(S.state); }, HURRY_AFTER - waited + 50);
     const cooling = S.hurryAt && Date.now() - S.hurryAt < 5000;
     const stock = st.me.tomatoes ?? 0;
-    const hurryBtn = canHurry && stock > 0 ? `<button class="hurry" data-act="hurry" ${cooling ? 'disabled' : ''}>${cooling ? '🍅 ¡Lanzado!' : '¡Apurá! 🍅'}</button>` : '';
+    const hurryBtn = canHurry && stock > 0 ? `<button class="cut hurry" data-act="hurry" ${cooling ? 'disabled' : ''}>${cooling ? '🍅 ¡Lanzado!' : '¡Apurá! 🍅'}</button>` : '';
     const tag = turn ? 'Te toca' : /^Escuchá/.test(text) ? 'Escuchá' : st.phase === 'finished' ? 'Fin' : 'Esperá';
     el.className = 'guide' + (turn ? ' turn' : '');
     const body = text.replace(/^(Te toca|Esperá|Escuchá): |^Fin del juego\. /, '');
@@ -840,7 +779,7 @@
           <p class="center muted small" style="margin:0">Código de la sala</p>
           <div class="bigcode">${esc(st.code)}</div>
           <p class="link">${esc(url)}</p>
-          <button class="btn-secondary" data-act="share">Compartir el link</button>
+          <button class="cut btn-secondary" data-act="share">Compartir el link</button>
         </div>
         <div class="card">
           <h3>Jugadores <span class="muted">(${st.players.length})</span></h3>
@@ -855,7 +794,7 @@
           <div class="segment" id="cycles">
             ${[1, 2, 3].map((n) => `<button data-act="settings" data-cycles="${n}" class="${st.settings.cycles === n ? 'on' : ''}">${n}</button>`).join('')}
           </div>
-          <button class="btn-primary" data-act="start" ${few ? 'disabled' : ''}>Empezar a jugar</button>
+          <button class="cut btn-primary" data-act="start" ${few ? 'disabled' : ''}>Empezar a jugar</button>
         </div>` : ''}
         <div class="card dark">
           <details>
@@ -879,7 +818,7 @@
             <label for="cword">Palabra</label>
             <div class="row">
               <input id="cword" maxlength="40" autocomplete="off" autocapitalize="off" placeholder="ej. zahorí">
-              <button class="btn-secondary btn-sm" style="padding:12px 16px" data-act="lookup">Buscar</button>
+              <button class="cut btn-secondary btn-sm" data-act="lookup">Buscar</button>
             </div>
             <div id="lookup"></div>
           </div>
@@ -888,7 +827,7 @@
             <input id="ctype" maxlength="24" autocomplete="off" placeholder="adj., m., f., verbo…">
             <label for="cdef">Definición verdadera</label>
             <textarea id="cdef" maxlength="240" placeholder="Elegí una del diccionario arriba, o escribila acá"></textarea>
-            <button class="btn-primary" data-act="chooseCustom">Usar esta palabra</button>
+            <button class="cut btn-primary" data-act="chooseCustom">Usar esta palabra</button>
             <button class="btn-ghost" data-act="customMode">Volver a las sugeridas</button>
             <p class="muted small center" style="margin:8px 0 0">Definiciones del Wikcionario en español (CC BY-SA 4.0).</p>
           </div>`;
@@ -896,11 +835,11 @@
       return `
         ${r.candidates.map((c, i) => `
           <div class="card">
-            <div class="word" style="font-size:1.7rem">${esc(c.w)}<span class="wtype">${esc(c.t)}</span></div>
+            <div class="word" style="font-size:2rem">${esc(c.w)}<span class="wtype">${esc(c.t)}</span></div>
             <p class="def" style="margin:8px 0 4px">${esc(c.d)}</p>
-            <button class="btn-primary" data-act="choose" data-index="${i}">Elegir esta</button>
+            <button class="cut btn-primary" data-act="choose" data-index="${i}">Elegir esta</button>
           </div>`).join('')}
-        <button class="btn-secondary" data-act="reroll">Mostrar otras palabras</button>
+        <button class="cut btn-secondary" data-act="reroll">Mostrar otras palabras</button>
         <button class="btn-ghost" data-act="customMode">Escribir mi propia palabra</button>`;
     },
 
@@ -909,7 +848,7 @@
       if (st.me.isHost) {
         // Sin la definición a la vista: así no la lee por error mientras los demás escriben.
         return wordCard(st) + `
-          <button class="btn-secondary" data-act="closeWriting">Cerrar y pasar a leer</button>`;
+          <button class="cut btn-secondary" data-act="closeWriting">Cerrar y pasar a leer</button>`;
       }
       if (!st.me.participant) return wordCard(st);
       if (r.mySubmission) {
@@ -925,7 +864,7 @@
           <label for="deftext">Tu definición</label>
           <textarea id="deftext" maxlength="240" placeholder="Dicho de una persona: …">${esc(S.draft)}</textarea>
           <div class="counter" id="counter">${S.draft.length}/240</div>
-          <button class="btn-primary" data-act="submit">Enviar definición</button>
+          <button class="cut btn-primary" data-act="submit">Enviar definición</button>
         </div>`;
     },
 
@@ -937,10 +876,10 @@
             <p class="muted small" style="margin-top:0">En este orden. La verdadera está marcada solo en tu pantalla: leé todas con el mismo tono.</p>
             ${r.options.map((o, i) => `
               <div class="opt${o.isReal ? ' real' : ''}">
-                <span class="num">${i + 1}</span><span class="txt">${esc(o.text)}</span>
+                ${o.isReal ? '<fig-seal a="mouth" b="nose" key="real"></fig-seal>' : ''}<span class="num">${i + 1}</span><span class="txt">${esc(o.text)}</span>
                 ${o.isReal ? `<div class="meta"><span class="badge">verdadera</span></div>` : ''}
               </div>`).join('')}
-            <button class="btn-primary" data-act="openVoting">Abrir la votación</button>
+            <button class="cut btn-primary" data-act="openVoting">Abrir la votación</button>
           </div>`;
       }
       return wordCard(st);
@@ -950,7 +889,7 @@
       const r = st.round;
       if (st.me.isHost) {
         return wordCard(st) + `
-          <button class="btn-secondary" data-act="closeVoting">Cerrar la votación</button>`;
+          <button class="cut btn-secondary" data-act="closeVoting">Cerrar la votación</button>`;
       }
       if (!st.me.participant) return wordCard(st);
       return wordCard(st) + `
@@ -971,7 +910,7 @@
         return wordCard(st) + `
           <div class="card">
             <h3>${r.pending && r.pending.length ? 'Votación cerrada' : 'Ya votaron todos'}</h3>
-            <button class="btn-primary" data-act="reveal">Mostrar los resultados</button>
+            <button class="cut btn-primary" data-act="reveal">Mostrar los resultados</button>
           </div>`;
       }
       return wordCard(st) + (st.me.isAdmin ? `<button class="btn-ghost" data-act="reveal">Mostrar los resultados yo (si el host no puede)</button>` : '');
@@ -991,7 +930,7 @@
             const head = o.isReal ? '<span class="badge">Verdadera</span>' : pill(o.authorName) + (o.mine ? ' <span class="muted small">(vos)</span>' : '');
             return `
             <div class="opt${o.isReal ? ' real' : ''}">
-              <div class="line" style="margin-bottom:6px">${head}</div>
+              ${o.isReal ? '<fig-seal a="mouth" b="nose" key="real"></fig-seal>' : ''}<div class="line" style="margin-bottom:6px">${head}</div>
               <span class="txt">${esc(o.text)}</span>
               <div class="who">${who}</div>
             </div>`;
@@ -1000,7 +939,7 @@
         <div class="card">
           <h3>Tabla de posiciones</h3>
           <ul class="list">${scoreList(st, r.delta)}</ul>
-          ${st.me.isHost || st.me.isAdmin ? `<button class="btn-primary" data-act="next">${last ? 'Ver el resultado final' : 'Siguiente ronda'}</button>` : ''}
+          ${st.me.isHost || st.me.isAdmin ? `<button class="cut btn-primary" data-act="next">${last ? 'Ver el resultado final' : 'Siguiente ronda'}</button>` : ''}
         </div>`;
     },
 
@@ -1019,7 +958,7 @@
         ${tomatoMention(st)}
         ${st.history.length ? `<div class="card dark"><h3>Palabras de hoy</h3><p class="small" style="margin:0">${st.history.map((h) => `<i>${esc(h.word)}</i> (${pill(h.hostName)})`).join(' · ')}</p></div>` : ''}
         ${st.me.isAdmin ? `
-          <button class="btn-primary" data-act="start">Jugar otra vez</button>
+          <button class="cut btn-primary" data-act="start">Jugar otra vez</button>
           <button class="btn-ghost" data-act="toLobby">Volver a la sala</button>` : ''}`;
     },
   };
