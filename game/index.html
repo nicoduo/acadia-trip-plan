@@ -52,6 +52,15 @@
   .tag.alive { background: var(--ink); color: var(--paper); }
   .tag.host { background: var(--paper); }
   .tag { flex: none; }
+  .pills { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 14px; }
+  .pill { display: inline-flex; align-items: center; gap: 8px; padding: 9px 16px; border-radius: 999px; font-weight: 700; font-size: 16px;
+    background: var(--tint); color: var(--ink); border: 2px solid var(--ink); line-height: 1.2; max-width: 100%; }
+  .pill small { font-size: 12px; font-weight: 600; opacity: .7; }
+  .pill b { font-size: 13px; background: var(--ink); color: var(--paper); border-radius: 999px; padding: 2px 8px; }
+  .pill.out { background: transparent; border-style: dashed; opacity: .6; text-decoration: line-through; font-weight: 500; }
+  .pill .x { all: unset; cursor: pointer; width: 24px; height: 24px; margin: -4px -8px -4px 0; border-radius: 50%; display: inline-grid; place-items: center;
+    font-size: 18px; line-height: 1; color: var(--ink); }
+  .pill .x:active { background: var(--ink); color: var(--paper); }
   .secret { position: relative; padding: 34px 28px 36px; text-align: center; margin: 2px -8px 0; min-height: 230px; cursor: pointer;
     user-select: none; -webkit-user-select: none; display: grid; align-content: center; }
   .secret .in { position: relative; visibility: hidden; }
@@ -333,7 +342,7 @@
     const n = game.players.length;
     shell(`
       <div class="card accent">
-        <div class="muted small" style="text-align:center">Para entrar: <b>${esc(location.host)}/game</b> y el código</div>
+        <div class="muted small" style="text-align:center">Código de la partida</div>
         <div class="codebox">${esc(code)}</div>
         <button class="cut primary" data-action="share">Compartir link</button>
       </div>
@@ -402,18 +411,17 @@
   function playersCard(hostControls) {
     const ps = game.players.slice().sort((a, b) => (b.alive - a.alive) || (b.kills - a.kills) || a.joinedAt - b.joinedAt);
     const playing = game.status !== 'lobby';
+    const pill = p => {
+      const me = game.me?.id === p.id;
+      const cls = ['pill', playing ? (p.alive ? 'alive' : 'out') : '', me ? 'me' : ''].join(' ');
+      return `<span class="${cls}">${esc(p.name)}${me ? '<small>vos</small>' : ''}${playing && p.alive && p.kills ? `<b>${p.kills} ✕</b>` : ''}${
+        hostControls && !playing ? `<button class="x" data-action="kick" data-id="${p.id}" aria-label="Sacar a ${esc(p.name)}">×</button>` : ''}</span>`;
+    };
     return `
       <div class="card">
         <div class="row spread"><h2 style="margin:0">Jugadores (${ps.length})</h2>
           ${playing ? `<span class="muted small">${ps.filter(p => p.alive).length} siguen</span>` : ''}</div>
-        ${ps.length ? `<ul class="list">${ps.map(p => `
-          <li>
-            <span class="${p.alive ? '' : 'dead'}">${esc(p.name)}${game.me?.id === p.id ? ' <span class="muted small">(vos)</span>' : ''}</span>
-            <span class="row">
-              ${playing ? `<span class="tag ${p.alive ? 'alive' : 'out'}">${p.alive ? (p.kills ? `${p.kills} ✕` : 'vivo') : 'afuera'}</span>` : ''}
-              ${hostControls && !playing ? `<button class="inline ghost" data-action="kick" data-id="${p.id}">Sacar</button>` : ''}
-            </span>
-          </li>`).join('')}</ul>` : `<p class="muted">Todavía nadie. Compartí el código.</p>`}
+        ${ps.length ? `<div class="pills">${ps.map(pill).join('')}</div>` : `<p class="muted">Todavía nadie. Compartí el código.</p>`}
       </div>`;
   }
 
