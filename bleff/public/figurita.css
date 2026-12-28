@@ -1,5 +1,5 @@
 /* Figurita dificil. One palette per game, set with data-palette on <html> (or on one card):
-   sobremesa = La Palabra Asesina, kiosco = Bleff, pileta = Zona de Salto, billete = Pasame el Mate and the home page.
+   sobremesa = La Palabra Asesina, pileta = Zona de Salto, billete = Bleff, Pasame el Mate and the home page (kiosco is free).
    --on is text on --field; --ink is text on --paper and --tint; --on-pop is text on --pop. Source of truth: estilo/figurita.css in nicoduo/acadia-trip-plan.
    Rules: one foil per screen and only on what is secret or true; everything else is flat ink;
    --pop only for what you press. */
