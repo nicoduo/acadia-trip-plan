@@ -52,6 +52,15 @@
   .tag.alive { background: var(--ink); color: var(--paper); }
   .tag.host { background: var(--paper); }
   .tag { flex: none; }
+  .pills { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 14px; }
+  .pill { display: inline-flex; align-items: center; gap: 8px; padding: 9px 16px; border-radius: 999px; font-weight: 700; font-size: 16px;
+    background: var(--tint); color: var(--ink); border: 2px solid var(--ink); line-height: 1.2; max-width: 100%; }
+  .pill small { font-size: 12px; font-weight: 600; opacity: .7; }
+  .pill b { font-size: 13px; background: var(--ink); color: var(--paper); border-radius: 999px; padding: 2px 8px; }
+  .pill.out { background: transparent; border-style: dashed; opacity: .6; text-decoration: line-through; font-weight: 500; }
+  .pill .x { all: unset; cursor: pointer; width: 24px; height: 24px; margin: -4px -8px -4px 0; border-radius: 50%; display: inline-grid; place-items: center;
+    font-size: 18px; line-height: 1; color: var(--ink); }
+  .pill .x:active { background: var(--ink); color: var(--paper); }
   .secret { position: relative; padding: 34px 28px 36px; text-align: center; margin: 2px -8px 0; min-height: 230px; cursor: pointer;
     user-select: none; -webkit-user-select: none; display: grid; align-content: center; }
   .secret .in { position: relative; visibility: hidden; }
@@ -134,6 +143,7 @@
     const q = new URLSearchParams();
     if (token) q.set('token', token);
     if (hostKey) q.set('hostKey', hostKey);
+    const hadError = !!lastError;
     try {
       const next = await api('GET', `/api/game/${code}?${q}`);
       lastError = null;
@@ -141,13 +151,19 @@
       if (hostKey && !next.isHost) { hostKey = null; store.set(`tw:${code}:host`, null); }
       // If the token is stale (host kicked us, or game gone) drop it.
       if (token && !next.me) { token = null; store.set(`tw:${code}:token`, null); }
+      // Skip the redraw when the server state is identical: redrawing wipes half-typed fields.
+      const sig = JSON.stringify(next);
+      const unchanged = sig === lastSig && game !== null;
+      lastSig = sig;
       game = next;
+      if (unchanged && !hadError) return;
     } catch (e) {
       lastError = e.message;
       if (/No game/.test(e.message)) game = null;
     }
     render();
   }
+  let lastSig = null;
 
   function startPolling() {
     stopPolling();
@@ -167,10 +183,6 @@
     try { await navigator.clipboard.writeText(text); toast(label); }
     catch { prompt('Copiá esto:', text); }
   }
-  async function share(text, url) {
-    if (navigator.share) { try { await navigator.share({ text, url }); return; } catch {} }
-    copy(url, 'Link copiado');
-  }
   const joinUrl = () => `${location.origin}/game/${code}`;
   const byId = id => (game?.players || []).find(p => p.id === id);
   const fmtTime = t => new Date(t).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
@@ -181,7 +193,34 @@
   }
 
   // ---------- views ----------
+  // Redraws rebuild the whole page, so remember what the person is typing and
+  // where the cursor is, and put it back afterwards.
   function render() {
+    const typed = {};
+    for (const el of app.querySelectorAll('input, textarea, select')) {
+      const key = el.id || el.name;
+      if (key && el.value !== '' && el.value !== el.defaultValue) typed[key] = el.value;
+    }
+    const active = document.activeElement;
+    const focusKey = active && app.contains(active) ? (active.id || active.name) : null;
+    const sel = focusKey && 'selectionStart' in active ? [active.selectionStart, active.selectionEnd] : null;
+
+    renderNow();
+
+    for (const el of app.querySelectorAll('input, textarea, select')) {
+      const key = el.id || el.name;
+      if (key && key in typed) el.value = typed[key];
+    }
+    if (focusKey) {
+      const el = [...app.querySelectorAll('input, textarea, select')].find(x => (x.id || x.name) === focusKey);
+      if (el) {
+        el.focus({ preventScroll: true });
+        if (sel && 'setSelectionRange' in el) { try { el.setSelectionRange(sel[0], sel[1]); } catch {} }
+      }
+    }
+  }
+
+  function renderNow() {
     revealedGuard();
     if (!code) return renderHome();
     if (!game) return renderMissing();
@@ -267,7 +306,7 @@
         <form id="nameForm">
           <label class="small muted">Tu nombre (como te conocen tus amigos)</label>
           <input name="name" maxlength="24" autocomplete="given-name" placeholder="ej. Flor" required autofocus>
-          <label class="small muted" style="display:block;margin-top:14px">Tu palabra para el bol</label>
+          <label class="small muted" style="display:block;margin-top:14px">Tu palabra para el bowl</label>
           <input name="word" maxlength="40" autocomplete="off" placeholder="ej. jirafa, helicóptero, Rafa Nadal" required>
           <p class="muted small">Ni muy cotidiana ni muy extraña. Ojo: te puede tocar a vos.</p>
           <button class="cut primary" type="submit">Entrar a la partida ${esc(code)}</button>
@@ -303,10 +342,9 @@
     const n = game.players.length;
     shell(`
       <div class="card accent">
-        <div class="muted small" style="text-align:center">Para entrar: <b>${esc(location.host)}/game</b> y el código</div>
+        <div class="muted small" style="text-align:center">Código de la partida</div>
         <div class="codebox">${esc(code)}</div>
         <button class="cut primary" data-action="share">Compartir link</button>
-        <button class="ghost" data-action="copyhost">Copiar mi link de anfitrión (para abrir esto en otro dispositivo)</button>
       </div>
 
       ${me ? `<div class="banner ok">Vos también jugás como <b>${esc(me.name)}</b>.</div>${ownWordCard()}`
@@ -314,7 +352,7 @@
                  <p class="muted small">¿Querés jugar además de organizar?</p>
                  <form id="nameForm">
                    <input name="name" maxlength="24" placeholder="Tu nombre" required>
-                   <input name="word" maxlength="40" autocomplete="off" placeholder="Tu palabra para el bol" required>
+                   <input name="word" maxlength="40" autocomplete="off" placeholder="Tu palabra para el bowl" required>
                    <button class="cut primary" type="submit">Entrar</button>
                  </form>
                </div>`}
@@ -322,8 +360,8 @@
       ${playersCard(true)}
 
       <div class="card">
-        <h2 style="margin-top:0">El bol de palabras</h2>
-        <p class="muted small">Cada jugador ya puso una palabra al entrar (${game.bowlSize} en el bol). Si querés, agregá
+        <h2 style="margin-top:0">El bowl de palabras</h2>
+        <p class="muted small">Cada jugador ya puso una palabra al entrar (${game.bowlSize} en el bowl). Si querés, agregá
           palabras extra acá, una por línea. Se sortean todas juntas; nadie recibe la suya.</p>
         <details>
           <summary>Palabras extra (opcional)</summary>
@@ -356,7 +394,7 @@
     const me = game.me;
     if (!me || game.status !== 'lobby') return '';
     return `<div class="card">
-      <div class="muted small">Tu palabra para el bol</div>
+      <div class="muted small">Tu palabra para el bowl</div>
       <form id="wordForm" class="row" style="margin-top:6px">
         <input name="word" maxlength="40" autocomplete="off" value="${esc(me.ownWord || '')}" required>
         <button class="cut inline" type="submit">Cambiar</button>
@@ -373,18 +411,17 @@
   function playersCard(hostControls) {
     const ps = game.players.slice().sort((a, b) => (b.alive - a.alive) || (b.kills - a.kills) || a.joinedAt - b.joinedAt);
     const playing = game.status !== 'lobby';
+    const pill = p => {
+      const me = game.me?.id === p.id;
+      const cls = ['pill', playing ? (p.alive ? 'alive' : 'out') : '', me ? 'me' : ''].join(' ');
+      return `<span class="${cls}">${esc(p.name)}${me ? '<small>vos</small>' : ''}${playing && p.alive && p.kills ? `<b>${p.kills} ✕</b>` : ''}${
+        hostControls && !playing ? `<button class="x" data-action="kick" data-id="${p.id}" aria-label="Sacar a ${esc(p.name)}">×</button>` : ''}</span>`;
+    };
     return `
       <div class="card">
         <div class="row spread"><h2 style="margin:0">Jugadores (${ps.length})</h2>
           ${playing ? `<span class="muted small">${ps.filter(p => p.alive).length} siguen</span>` : ''}</div>
-        ${ps.length ? `<ul class="list">${ps.map(p => `
-          <li>
-            <span class="${p.alive ? '' : 'dead'}">${esc(p.name)}${game.me?.id === p.id ? ' <span class="muted small">(vos)</span>' : ''}</span>
-            <span class="row">
-              ${playing ? `<span class="tag ${p.alive ? 'alive' : 'out'}">${p.alive ? (p.kills ? `${p.kills} ✕` : 'vivo') : 'afuera'}</span>` : ''}
-              ${hostControls && !playing ? `<button class="inline ghost" data-action="kick" data-id="${p.id}">Sacar</button>` : ''}
-            </span>
-          </li>`).join('')}</ul>` : `<p class="muted">Todavía nadie. Compartí el código.</p>`}
+        ${ps.length ? `<div class="pills">${ps.map(pill).join('')}</div>` : `<p class="muted">Todavía nadie. Compartí el código.</p>`}
       </div>`;
   }
 
@@ -536,7 +573,7 @@
     alert(
 `LA PALABRA ASESINA
 
-1. Cada uno entra desde el celular con el código, pone su nombre y una palabra para el bol: ni muy cotidiana ni muy extraña (jirafa, helicóptero, Rafa Nadal). Ojo, te puede tocar a vos.
+1. Cada uno entra desde el celular con el código, pone su nombre y una palabra para el bowl: ni muy cotidiana ni muy extraña (jirafa, helicóptero, Rafa Nadal). Ojo, te puede tocar a vos.
 2. Cuando el anfitrión arranca, se sortean los papeles: te toca un OBJETIVO secreto y una PALABRA secreta.
 3. A cenar. Hacé que tu objetivo diga tu palabra en una charla normal. No vale decirle la palabra ni "decí jirafa".
 4. Cuando la dice, tocá "¡la dijo!": confirma desde su celular y queda eliminado. Vos heredás sus papeles: a por el siguiente.
@@ -554,8 +591,7 @@
     e.preventDefault();
     const a = el.dataset.action;
     if (a === 'rules') return rules();
-    if (a === 'share') return share(`Sumate a mi partida de La Palabra Asesina, código ${code}`, joinUrl());
-    if (a === 'copyhost') return copy(`${joinUrl()}?host=${hostKey}`, 'Link de anfitrión copiado');
+    if (a === 'share') return copy(joinUrl(), 'Link copiado');
     if (a === 'copyrejoin') return copy(`${joinUrl()}?t=${el.dataset.token}`, 'Link copiado');
     if (a === 'savewords') return run(async () => { await act('words', { words: (wordsDraft ?? '').split('\n') }); wordsDraft = null; toast('Palabras guardadas'); });
     if (a === 'resetwords') { wordsDraft = null; return run(() => act('words', { words: [] })); }
