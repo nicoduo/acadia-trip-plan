@@ -44,18 +44,15 @@ test('verdad o verso: points for noticing and for fooling, and the choice stays 
   assert.deepEqual([score(who), score(a), score(b)], [1, 1, 0]);
 });
 
-test('adivinen: nobody sees an answer before all are in, and the protagonist marks', () => {
+test('adivinen: spoken answers, and the protagonist marks who got it', () => {
   const r = room(['padres', 'hijos', 'otro'], ['conoces']);
   r.act(0, 'start');
   while (r.card().duo) r.act(0, 'pass');
   const who = r.at(r.g.round.who), [a, b] = others(r);
-  r.act(who, 'own', { value: 'secreto-1' });
-  r.act(a, 'answer', { value: 'secreto-2' });
-  assert.ok(!JSON.stringify(r.see(b)).includes('secreto'));
-  assert.ok(!JSON.stringify(r.see(who)).includes('secreto-2'));
-  r.act(b, 'answer', { value: 'secreto-3' });
-  assert.equal(r.g.round.step, 'marcar');
+  assert.throws(() => r.act(who, 'own', { value: 'algo' }), /voz alta/);
+  assert.throws(() => r.act(a, 'next'), /faltan/);
   assert.throws(() => r.act(a, 'mark', { right: [r.id(a)] }), /contó/);
+  assert.throws(() => r.act(who, 'mark', { right: [r.id(who)] }), /Revisá/);
   r.act(who, 'mark', { right: [r.id(b)] });
   assert.deepEqual([who, a, b].map(i => r.g.round.result.points[r.id(i)] || 0), [1, 0, 1]);
 });
@@ -64,7 +61,7 @@ test('a card for two has a single guesser', () => {
   const r = room(['otro', 'otro', 'otro'], ['conoces']);
   r.act(0, 'start');
   for (let n = 0; n < 200 && !r.card().duo; n++) r.act(0, 'pass');
-  assert.deepEqual(r.g.round.voters, [r.g.round.asker]);
+  assert.deepEqual(r.g.round.guessers, [r.g.round.asker]);
 });
 
 test('señalen: a point for agreeing with the table', () => {
@@ -99,9 +96,9 @@ test('a whole game: turns go around, it ends on time, a late tap changes nothing
   while (r.g.phase === 'carta') {
     assert.equal(r.g.number, ++seen);
     const c = r.card(), ids = r.g.players.map(p => p.id), who = r.g.round.who;
-    if (c.t === 'verso' || c.t === 'adivinen') r.act(r.at(who), 'own', { value: c.t === 'verso' ? true : 'x' });
-    for (const id of r.g.round.voters.slice()) r.act(r.at(id), 'answer', { value: c.t === 'verso' ? true : c.t === 'adivinen' ? 'y' : ids[0] });
-    if (r.g.round.step === 'marcar') r.act(r.at(who), 'mark', { right: [] });
+    if (c.t === 'verso') r.act(r.at(who), 'own', { value: true });
+    for (const id of r.g.round.voters.slice()) r.act(r.at(id), 'answer', { value: c.t === 'verso' ? true : ids[0] });
+    if (c.t === 'adivinen') r.act(r.at(who), 'mark', { right: [] });
     const number = r.g.number;
     r.act(1, 'next');
     if (r.g.phase === 'carta') assert.throws(() => r.act(2, 'next', { number }), /avanzó/);

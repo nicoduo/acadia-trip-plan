@@ -35,8 +35,6 @@
   label { display: block; font-weight: 700; margin-top: 14px; }
   input { width: 100%; font: inherit; padding: 13px 20px; border-radius: 999px; border: 2px solid var(--ink); background: #fff; color: var(--ink); margin-top: 6px; min-width: 0; }
   input:focus { outline: 3px solid var(--pop); outline-offset: 1px; }
-  textarea { width: 100%; font: inherit; padding: 13px 20px; border-radius: 26px; border: 2px solid var(--ink); background: #fff; color: var(--ink); margin-top: 6px; resize: none; display: block; }
-  textarea:focus { outline: 3px solid var(--pop); outline-offset: 1px; }
   input::placeholder { color: color-mix(in srgb, var(--ink) 70%, #fff); opacity: 1; }
   input.code { text-transform: uppercase; letter-spacing: .12em; font: 900 32px/1.1 var(--title); text-align: center; }
   .codebox { font: 900 72px/1 var(--title); letter-spacing: .04em; text-align: center; padding: 6px 0; }
@@ -84,6 +82,12 @@
   .carta { text-align: center; padding: 24px 22px 28px; }
   .carta .q { font: 900 33px/1.12 var(--title); margin: 16px 0 0; text-wrap: balance; overflow-wrap: anywhere; }
   .carta .q.long { font-size: 27px; }
+  .secret.carta { padding: 34px 30px 40px; min-height: 260px; }
+  .secret.carta .q { margin-top: 10px; }
+  .carta .choice { font-weight: 700; margin: 16px 0 0; }
+  .carta.turn { animation: turn .32s ease-out; }
+  @keyframes turn { from { transform: perspective(900px) rotateY(88deg); } }
+  @media (prefers-reduced-motion: reduce) { .carta.turn { animation: none; } }
 
   /* roles: radio buttons drawn as pills */
   fieldset { border: 0; padding: 0; margin: 16px 0 0; min-width: 0; }
@@ -159,6 +163,7 @@
       if (game) scrollTo(0, 0);
     }
     game = next;
+    picks = picks.filter(id => !game.guessers || game.guessers.includes(id));
     if (as && game.me?.id !== as) as = null; // they were removed
   }
 
@@ -211,7 +216,7 @@
 
   const GROUPS = {
     verso: ['Verdad o verso', 'Uno cuenta una historia. Los demás votan si pasó de verdad.'],
-    conoces: ['¿Cuánto me conocés?', 'Adivinen qué contestaría la otra persona.'],
+    conoces: ['¿Cuánto me conocés?', 'Adivinen en voz alta qué contestaría la otra persona.'],
     mesa: ['Toda la mesa', 'Señalar, discutir y hablar entre todos.'],
     retos: ['Retos', 'Cosas para hacer en vez de contestar.'],
     frente: ['Sin vueltas', 'Lo que nunca se dijeron. Aparecen cuando la charla ya arrancó.'],
@@ -249,7 +254,6 @@
     const key = [me.isHost, me.id, game.number].join();
     if (game.phase === 'lobby') return draw('lobby' + me.isHost, lobbyView);
     if (game.phase === 'fin') return draw('fin' + key, endView);
-    if (game.step === 'marcar') return draw('marcar' + key, markView);
     if (game.step === 'resultado') return draw('resultado' + key, resultView);
     return draw(['carta', key, game.who, game.card.x, edit, me.own ?? '', me.answer ?? ''].join(), cardView);
   }
@@ -314,6 +318,17 @@
     ${live('go', game.me.isHost ? `<button class="cut primary" data-action="start" ${game.players.length < 2 ? 'disabled' : ''}>${game.players.length < 2 ? 'Falta 1 jugador' : 'Empezar'}</button>`
       : `<p class="center">Esperando a que ${hostName()} empiece.</p>`)}`);
 
+  // The card lies face down, under foil, until each person turns it over on their phone.
+  // The protagonist's choice in "verdad o verso" is on it too, so it is covered with it.
+  function carta() {
+    const own = game.me.own;
+    return `<div class="secret carta ${shown ? 'on' : ''}" id="secret" data-action="peek" role="button" tabindex="0" aria-pressed="${shown}">
+      <fig-foil key="secret" ${shown ? 'calm' : ''}></fig-foil>
+      <div class="in" ${shown ? '' : 'aria-hidden="true"'}><div class="label">${GROUPS[game.card.g][0]}</div>
+        <p class="q ${game.card.x.length > 85 ? 'long' : ''}">${esc(game.card.x)}</p>
+        ${own != null ? `<p class="choice">${own ? 'Elegiste la verdad: contala tal cual fue.' : 'Elegiste un verso: inventá una que parezca cierta.'}</p>` : ''}</div>
+      <div class="cover"><span>Tocá para dar vuelta la carta</span></div></div>`;
+  }
   const question = () => `<div class="card carta"><span class="tag">${GROUPS[game.card.g][0]}</span><p class="q ${game.card.x.length > 85 ? 'long' : ''}">${esc(game.card.x)}</p></div>`;
 
   // Who does what with this card: [title, one line of instructions]
@@ -322,7 +337,7 @@
     const reads = asks ? 'Leele la carta en voz alta.' : `${asker} lee la carta en voz alta.`;
     if (t === 'verso') return [mine ? 'Contás vos' : `Cuenta ${who}`, asks ? `Leésela a ${who} en voz alta.` : reads];
     if (t === 'adivinen') return [mine ? '¿Cuánto te conocen?' : `¿Cuánto conocés a ${who}?`,
-      `${mine ? 'Leé la carta en voz alta.' : `${who} lee la carta en voz alta.`} ${duo ? (asks ? 'Adivinás solo vos.' : `Adivina solo ${asker}.`) : ''}`];
+      `${mine ? 'Leé la carta en voz alta.' : `${who} lee la carta en voz alta.`} ${duo ? (asks ? 'Decí en voz alta qué creés.' : `${asker} dice en voz alta qué cree.`) : mine ? 'Los demás dicen en voz alta qué creen.' : 'Cada uno dice en voz alta qué cree.'}`];
     if (t === 'senalen') return ['Señalen todos', `${mine ? 'Leé' : `Lee ${who}`}, ${mine ? 'contá' : 'cuenta'} hasta tres y todos señalan a la vez. Nadie explica antes y nadie se defiende.`];
     if (t === 'mesa') return ['Habla toda la mesa', `${mine ? 'Leé la carta en voz alta y arrancá.' : `${who} lee la carta en voz alta y arranca.`}`];
     if (t === 'reto') return [mine ? 'Un reto para vos' : `Un reto para ${who}`, mine ? `Hacelo con ${asker}. Es un punto para cada uno.` : `${asks ? 'Lo hacen juntos.' : `Lo hace con ${asker}.`} Es un punto para cada uno.`];
@@ -332,14 +347,6 @@
   const two = (action, labels, value) => `<div class="card" style="padding-top:14px">${[true, false].map((v, i) =>
     `<button class="pick" style="justify-content:center" data-action="${action}" data-value="${v}" aria-pressed="${value === v}">${labels[i]}</button>`).join('')}</div>`;
 
-  const write = (action, label, value) => `<form class="card" data-form="${action}"><label style="margin-top:0">${label}<textarea name="value" rows="3" maxlength="140" required>${esc(value)}</textarea></label><button class="cut primary">Listo</button></form>`;
-
-  function secret(title, text) {
-    return `<div class="secret ${shown ? 'on' : ''}" id="secret" data-action="peek" role="button" tabindex="0" aria-pressed="${shown}">
-      <fig-foil key="secret" ${shown ? 'calm' : ''}></fig-foil>
-      <div class="in" ${shown ? '' : 'aria-hidden="true"'}><div class="label">${title}</div><div class="big">${esc(text)}</div></div>
-      <div class="cover"><span>Tocá para ver lo tuyo</span></div></div>`;
-  }
   const change = label => `<button class="text" data-action="edit">${label}</button>`;
 
   function myPart() {
@@ -348,7 +355,7 @@
       if (mine) {
         if (me.own == null || edit) return `<h2 style="margin-top:22px">¿Qué vas a contar?</h2><p>Elegí sin que te vean la pantalla.</p>${two('own', ['La verdad', 'Un verso inventado'], me.own)}`;
         const started = live('voted', game.voters.some(id => !player(id)?.pending) ? '' : change('Cambiar lo que elegí'));
-        return secret(me.own ? 'Contala tal cual fue' : 'Inventá una que parezca cierta', me.own ? 'Verdad' : 'Verso') + started;
+        return `<p class="center">Tu elección quedó en la carta. Contá la historia.</p>${started}`;
       }
       if (!game.voters.includes(me.id)) return '<p>Entrás en la próxima carta.</p>';
       if (me.answer != null && !edit) return `<div class="card"><p style="margin-top:0">Para vos es <b>${me.answer ? 'verdad' : 'verso'}</b>.</p>${change('Cambiar mi voto')}</div>`;
@@ -356,10 +363,10 @@
         : `<h2 style="margin-top:22px">¿Le creés?</h2><p>Escuchá la historia antes de votar.</p>${two('answer', ['Es verdad', 'Es verso'], me.answer)}`);
     }
     if (t === 'adivinen') {
-      if (mine) return me.own == null || edit ? write('own', 'Tu respuesta, la de verdad', me.own) : secret('Escribiste', me.own) + change('Cambiarla');
-      if (!game.voters.includes(me.id)) return game.card.duo ? '' : '<p>Entrás en la próxima carta.</p>';
-      return me.answer == null || edit ? write('answer', `¿Qué va a decir ${who}?`, me.answer)
-        : `<div class="card"><p style="margin-top:0">Escribiste <b>${esc(me.answer)}</b>.</p>${change('Cambiarla')}</div>`;
+      if (!mine) return '';
+      return live('guess', `<h2 style="margin-top:22px">¿Quién le pegó?</h2><p>Cuando todos hayan dicho lo suyo, contá la verdad y marcá a quienes acertaron.</p>
+        <div class="card" style="padding-top:14px">${game.guessers.map(id => `<button class="pick" data-action="pick" data-id="${id}" aria-pressed="${picks.includes(id)}">${esc(nameOf(id))}</button>`).join('')}
+        <button class="cut primary" data-action="mark">${picks.length ? 'Dar los puntos' : 'Nadie le pegó'}</button></div>`);
     }
     if (t === 'senalen') {
       if (!game.voters.includes(me.id)) return '<p>Entrás en la próxima carta.</p>';
@@ -384,17 +391,7 @@
 
   function cardView() {
     const [title, line] = brief();
-    return frame(title, `${question()}<p class="center">${line}</p>${myPart()}${live('wait', waiting())}`);
-  }
-
-  function markView() {
-    const who = esc(nameOf(game.who)), mine = isMe(game.who), ids = Object.keys(game.guesses);
-    return frame(mine ? '¿Quién le pegó?' : `${who} elige quién le pegó`, `${question()}
-      <div class="card"><b>${mine ? 'Tu respuesta' : `La respuesta de ${who}`}</b><div class="word" style="font-size:28px">${esc(game.own)}</div></div>
-      ${live('guesses', `<div class="card" ${mine ? 'style="padding-top:14px"' : ''}>${mine ? ids.map(id => `<button class="pick" style="border-radius:28px" data-action="pick" data-id="${id}" aria-pressed="${picks.includes(id)}"><span>${esc(game.guesses[id])}<br><span class="small" style="font-weight:500">${esc(nameOf(id))}</span></span></button>`).join('')
-        + `<button class="cut primary" data-action="mark">${picks.length ? 'Dar los puntos' : 'Nadie le pegó'}</button>`
-        : `<ul>${ids.map(id => `<li><span>${esc(game.guesses[id])}<br><span class="small soft">${esc(nameOf(id))}</span></span></li>`).join('')}</ul>`}</div>`)}
-      ${live('wait', waiting())}`);
+    return frame(title, `${carta()}<p class="center">${line}</p>${myPart()}${live('wait', waiting())}`);
   }
 
   function resultView() {
@@ -411,8 +408,7 @@
         ${fooled.length ? `<p>Cayeron: ${names(fooled)}. ${plural(won, 'punto', 'puntos')} para ${mine ? 'vos' : who}.</p>` : ''}</div>`;
     } else if (t === 'adivinen') {
       title = r.right.length ? (mine ? 'Te conocen bien' : `Conocen bien a ${who}`) : 'Nadie le pegó';
-      inner = `${question()}<div class="card"><b>${mine ? 'Tu respuesta' : `La respuesta de ${who}`}</b><div class="word" style="font-size:28px">${esc(game.own)}</div>
-        <ul style="margin-top:14px">${Object.entries(game.guesses).map(([id, x]) => `<li><span>${esc(x)}<br><span class="small soft">${esc(nameOf(id))}</span></span>${r.right.includes(id) ? '<span class="tag ink">1 punto</span>' : ''}</li>`).join('')}</ul>
+      inner = `${question()}<div class="card">${r.right.length ? `<p>${r.right.length > 1 ? 'Acertaron' : 'Acertó'} ${names(r.right)}. 1 punto${r.right.length > 1 ? ' para cada uno' : ''}.</p>` : `<p>${mine ? 'Contales la verdadera' : `Que ${who} cuente la verdadera`}.</p>`}
         ${won ? `<p class="small soft">${mine ? 'Sumás' : `${who} suma`} 1 punto porque alguien acertó.</p>` : ''}</div>`;
     } else {
       const ranked = Object.keys(r.counts).sort((a, b) => r.counts[b] - r.counts[a]);
@@ -441,6 +437,7 @@
     shown = on;
     const s = document.getElementById('secret');
     if (!s) return;
+    if (s.classList.contains('on') !== on) { s.classList.remove('turn'); void s.offsetWidth; s.classList.add('turn'); }
     s.classList.toggle('on', on);
     s.setAttribute('aria-pressed', on);
     s.querySelector('.in').toggleAttribute('aria-hidden', !on);
@@ -458,6 +455,7 @@
 
   const onCard = (action, body) => act(action, { ...body, number: game.number });
   async function say(action, value) {
+    if (action === 'own') setShown(false); // the choice is about to be on the card
     if (await onCard(action, { value })) { edit = false; render(); }
   }
 
@@ -503,8 +501,6 @@
 
   const forms = {
     code: f => go(`/contame/${f.code.value.trim().toUpperCase()}`),
-    own: f => say('own', f.value.value),
-    answer: f => say('answer', f.value.value),
     async local(f, form) {
       if (!await act('addlocal', { name: f.name.value, role: form.elements.role.value })) return;
       form.reset(); form.parentElement.open = false;

@@ -7,16 +7,16 @@
 // What happens next depends on the card's type:
 //   verso     the protagonist secretly picks true or made up and tells the story; the others vote.
 //             1 point to each one who gets it right, 1 to the protagonist per person fooled
-//   adivinen  the protagonist writes the answer, the others write what they think it is; the
-//             protagonist marks who got it. 1 point to each of those, and 1 to the protagonist if
-//             anyone did
+//   adivinen  the others say out loud what the protagonist would answer; the protagonist tells
+//             the truth and marks who got it. 1 point to each of those, and 1 to the
+//             protagonist if anyone did
 //   senalen   everyone points at someone at once; 1 point for pointing at the most pointed at
 //   reto      something to do; 1 point each to the protagonist and the reader
 //   contar, mesa   just talk, no points
 //
 // Someone without a phone plays on another player's: that player is their `owner`, and can
 // act `as` them. view() is the only thing sent to phones, and must never include somebody
-// else's choice, vote or written answer before it is time.
+// else's choice or vote before it is time.
 //
 // State lives in memory and is mirrored to DATA_DIR/contame.json.
 
@@ -193,9 +193,9 @@ function nextCard(g, keep = null) {
     card: card.id, who: who.id, asker: asker.id, step: 'jugar',
     // Who has to answer on their phone, besides the protagonist.
     voters: card.t === 'verso' ? others
-      : card.t === 'adivinen' ? (card.duo ? [asker.id] : others)
       : card.t === 'senalen' ? g.players.map(p => p.id) : [],
-    own: null, // the protagonist's secret: true or false (verso), or a text (adivinen)
+    guessers: card.t !== 'adivinen' ? [] : card.duo ? [asker.id] : others,
+    own: null, // verso: the protagonist's secret, true or made up
     answers: {}, result: null,
   };
 }
@@ -235,7 +235,7 @@ function resolve(g, right = []) {
     res.right = right;
     for (const id of right) points[id] = 1;
     points[r.who] = right.length ? 1 : 0;
-    log(g, r.own);
+    log(g, right.length ? `Acertó ${right.map(id => res.names[id]).join(' y ')}` : 'Nadie acertó');
   } else {
     const counts = {};
     for (const id of Object.values(r.answers)) counts[id] = (counts[id] || 0) + 1;
@@ -256,11 +256,7 @@ function advance(g) {
   if (g.phase !== 'carta' || r.step !== 'jugar' || !r.voters.length) return;
   const t = CARD.get(r.card).t;
   if (t !== 'senalen' && r.own === null) return;
-  if (r.voters.every(id => r.answers[id] !== undefined)) close(g);
-}
-function close(g) {
-  if (CARD.get(g.round.card).t === 'adivinen') g.round.step = 'marcar';
-  else resolve(g);
+  if (r.voters.every(id => r.answers[id] !== undefined)) resolve(g);
 }
 
 function removePlayer(g, id) {
@@ -280,6 +276,7 @@ function removePlayer(g, id) {
     return nextCard(g);
   }
   r.voters = r.voters.filter(v => !out.includes(v));
+  r.guessers = r.guessers.filter(v => !out.includes(v));
   for (const v of out) delete r.answers[v];
   if (CARD.get(r.card).t === 'senalen') for (const [v, a] of Object.entries(r.answers)) if (out.includes(a)) delete r.answers[v];
   advance(g);
@@ -291,10 +288,8 @@ function removePlayer(g, id) {
 function view(g, real, me = real) {
   const r = g.round, host = find(g, g.hostId), card = r && CARD.get(r.card);
   const pending = p => {
-    if (!r || g.phase !== 'carta') return false;
-    if (r.step === 'marcar') return p.id === r.who;
-    if (r.step !== 'jugar') return false;
-    if (p.id === r.who && r.own === null && ['verso', 'adivinen'].includes(card.t)) return true;
+    if (!r || g.phase !== 'carta' || r.step !== 'jugar') return false;
+    if (p.id === r.who && (card.t === 'adivinen' || (card.t === 'verso' && r.own === null))) return true;
     if (card.t === 'verso' && r.own === null) return false; // nothing to vote on yet
     return r.voters.includes(p.id) && r.answers[p.id] === undefined;
   };
@@ -306,9 +301,7 @@ function view(g, real, me = real) {
   };
   if (r) {
     out.card = { x: card.x, t: card.t, g: card.g, s: card.s, duo: !!card.duo };
-    out.who = r.who; out.asker = r.asker; out.step = r.step; out.voters = r.voters;
-    if (r.step === 'marcar' || (r.step === 'resultado' && card.t === 'adivinen')) out.guesses = r.answers;
-    if (r.step === 'marcar') out.own = r.own;
+    out.who = r.who; out.asker = r.asker; out.step = r.step; out.voters = r.voters; out.guessers = r.guessers;
     if (r.step === 'resultado') { out.result = r.result; out.own = r.own; out.answers = r.answers; }
   }
   if (g.phase === 'fin') out.log = g.log;
@@ -350,20 +343,14 @@ function onCard(g, body, ...steps) {
 }
 
 const playerActions = {
-  // The protagonist's secret: true or made up, or the written answer.
+  // The protagonist's secret: true or made up.
   own(g, me, body) {
     const { r, t } = onCard(g, body, 'jugar');
     if (r.who !== me.id) throw bad('Esta carta le toca a otra persona');
-    if (t === 'verso') {
-      if (typeof body.value !== 'boolean') throw bad('Elegí verdad o verso');
-      if (Object.keys(r.answers).length) throw bad('Ya empezaron a votar');
-      r.own = body.value;
-    } else if (t === 'adivinen') {
-      const text = clean(body.value, 140);
-      if (!text) throw bad('Escribí tu respuesta');
-      r.own = text;
-    } else throw bad('Esta carta no lleva respuesta');
-    advance(g);
+    if (t !== 'verso') throw bad('Esta carta se contesta en voz alta');
+    if (typeof body.value !== 'boolean') throw bad('Elegí verdad o verso');
+    if (Object.keys(r.answers).length) throw bad('Ya empezaron a votar');
+    r.own = body.value;
   },
   answer(g, me, body) {
     const { r, t } = onCard(g, body, 'jugar');
@@ -372,10 +359,6 @@ const playerActions = {
       if (r.own === null) throw bad(`Todavía falta que ${find(g, r.who).name} elija`);
       if (typeof body.value !== 'boolean') throw bad('Elegí verdad o verso');
       r.answers[me.id] = body.value;
-    } else if (t === 'adivinen') {
-      const text = clean(body.value, 140);
-      if (!text) throw bad('Escribí lo que creés');
-      r.answers[me.id] = text;
     } else {
       if (!find(g, body.value)) throw bad('Señalá a alguien de la mesa');
       r.answers[me.id] = body.value;
@@ -383,17 +366,18 @@ const playerActions = {
     advance(g);
   },
   mark(g, me, body) {
-    const { r } = onCard(g, body, 'marcar');
+    const { r, t } = onCard(g, body, 'jugar');
+    if (t !== 'adivinen') throw bad('En esta carta no hay nada que marcar');
     if (r.who !== me.id) throw bad('Lo marca quien contó la verdad');
     const right = [...new Set(Array.isArray(body.right) ? body.right : [])];
-    if (right.some(id => r.answers[id] === undefined)) throw bad('Revisá a quién marcaste');
+    if (right.some(id => !r.guessers.includes(id))) throw bad('Revisá a quién marcaste');
     resolve(g, right);
   },
   // Talking cards and challenges end when the table says so; results, when somebody goes on.
   next(g, me, body) {
     const { r, t } = onCard(g, body, 'jugar', 'resultado');
     if (r.step === 'jugar') {
-      if (r.voters.length) throw bad('Todavía faltan respuestas');
+      if (r.voters.length || t === 'adivinen') throw bad('Todavía faltan respuestas');
       if (t === 'reto') award(g, { [r.who]: 1, [r.asker]: 1 });
       log(g);
     }
@@ -401,7 +385,7 @@ const playerActions = {
   },
   // Nobody has to answer: another card for the same person, at no cost.
   pass(g, me, body) {
-    onCard(g, body, 'jugar', 'marcar');
+    onCard(g, body, 'jugar');
     nextCard(g, undoCard(g));
   },
   addlocal(g, me, body, real) { addPlayer(g, body, real.id); },
@@ -438,7 +422,7 @@ const hostActions = {
   force(g, me, body) {
     const { r } = onCard(g, body, 'jugar');
     if (!Object.keys(r.answers).length || (r.own === null && CARD.get(r.card).t !== 'senalen')) throw bad('Todavía no hay respuestas');
-    close(g);
+    resolve(g);
   },
   end(g) { need(g, 'carta'); finish(g); },
   lobby(g) { toLobby(g); },
@@ -551,5 +535,12 @@ async function handle(req, res) {
 load();
 // A game saved with another deck may hold a card that no longer exists.
 for (const g of games.values()) if (g.round && !CARD.has(g.round.card)) toLobby(g, 'Cambió el mazo. Empiecen una partida nueva.');
+// Cards that were being answered in writing, from before answers were spoken.
+for (const { round: r } of games.values()) {
+  if (!r || r.guessers) continue;
+  const spoken = CARD.get(r.card).t === 'adivinen';
+  r.guessers = spoken ? r.voters : [];
+  if (spoken && r.step !== 'resultado') Object.assign(r, { step: 'jugar', voters: [], answers: {}, own: null });
+}
 
 module.exports = { handle, route, games, DECK, CARD };

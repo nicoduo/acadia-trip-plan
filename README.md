@@ -91,7 +91,7 @@ card decides what happens:
 
 - **Verdad o verso:** you secretly pick the truth or a made-up story and tell it; the others vote.
   1 point for each one who gets it right, and 1 to you per person fooled.
-- **¿Cuánto me conocés?:** you write the real answer, the others what they think it is, and you mark
+- **¿Cuánto me conocés?:** the others say out loud what you would answer; you tell the truth and mark
   who got it. 1 point to each of them, and 1 to you if anyone did.
 - **Toda la mesa** (3 or more players): point at someone all at once, 1 point for agreeing with the
   table; or just talk.
@@ -99,7 +99,8 @@ card decides what happens:
 - **Sin vueltas** and **Álbum de fotos:** just talk, no points. The first only shows up once the game
   is halfway (or after 6 cards without a limit).
 
-Any card can be passed at no cost. Everyone says whether they are a parent, a child or another
+The card is face down, under foil, until each person turns it over on their phone. Any card can be
+passed at no cost. Everyone says whether they are a parent, a child or another
 relative, so "you" and "me" on the cards fit whoever asks and answers. Someone without a phone can
 play on another player's phone.
 
