@@ -16,6 +16,7 @@ Juego de definiciones inventadas para jugar en familia, cada uno desde su celula
 5. Cada uno vota la que cree real. No se puede votar la propia.
 6. Cuando todos votaron, nadie ve nada hasta que el host toca «Mostrar los resultados».
 7. Puntos: 1 por cada voto que recibe tu definición y 1 si acertás la verdadera.
+   Si una definición inventada resulta ser correcta (lo decide un juez automático con la API de Claude), su autor suma 2 más.
    El host no suma en su ronda, salvo que nadie acierte la verdadera: entonces se lleva 3.
 
 Cada jugador es host una vez por vuelta; el administrador de la sala elige 1, 2 o 3 vueltas.
@@ -74,3 +75,9 @@ Corre como el servicio `bleff` del proyecto `acadia-trip-plan` en Railway, con r
 `DATA_DIR=/data`, así las salas sobreviven reinicios y redeploys. El servicio está conectado a
 GitHub y se redespliega solo con cada push a la rama `claude/tender-lamport-osd3m1`; si el
 juego pasa a `main`, hay que cambiar la rama del servicio en el panel de Railway.
+
+## Juez automático (opcional)
+
+Si la variable `ANTHROPIC_API_KEY` está definida, cada definición enviada se evalúa con la API de Claude
+(modelo `claude-opus-5-6`) para ver si, sin querer, es correcta. Sin la variable el juego funciona igual y
+nadie suma esos 2 puntos. Se puede probar en local apuntando `ANTHROPIC_BASE_URL` a una API de prueba.

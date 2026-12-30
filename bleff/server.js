@@ -17,6 +17,7 @@ const path = require('path');
 const crypto = require('crypto');
 const WORDS = require('./words.js');
 const dictionary = require('./dictionary.js');
+const judge = require('./judge.js');
 
 const PORT = process.env.PORT || 3000;
 const DATA_DIR = process.env.DATA_DIR || path.join(__dirname, 'data');
@@ -28,6 +29,8 @@ const MAX_TEXT = 240;
 const CANDIDATES = 3;
 const TOMATOES_PER_GAME = 3;
 const HOST_BONUS = 3; // puntos para el host si nadie acierta la definición verdadera
+const CORRECT_BONUS = 2; // puntos para quien, inventando, escribe una definición correcta (lo decide el juez)
+const JUDGE_WAIT_MS = 8000; // cuánto espera el host, como máximo, a que el juez termine antes de mostrar resultados
 const EMOJIS = ['🦊','🐻','🐼','🐨','🐯','🦁','🐮','🐷','🐸','🐵','🐔','🐧','🦉','🦄','🐝','🐙','🦀','🐬','🦋','🐢','🦜','🦖','🐳','🐶','🐱','🐭','🦓','🦒','🐘','🦩','🌵','🌻','🍄','🍕','🍩','🍦','🥑','🍓','🍉','🌮','🍋','🥐','⚽','🎸','🎲','🎯','🚀','🌈','⭐','🔥','💎','🎩','👑','🧉','🎃','🎁','🪐','🏆','🎺','🛸'];
 
 // ---------------------------------------------------------------------------
@@ -190,6 +193,7 @@ function scoreRound(room) {
       if (o.authorId === null) delta[voter] = (delta[voter] || 0) + 1; // acertó la verdadera
       else delta[o.authorId] = (delta[o.authorId] || 0) + 1;           // engañó a alguien
     }
+    if (isCorrect(r, o)) { o.correct = true; delta[o.authorId] = (delta[o.authorId] || 0) + CORRECT_BONUS; } // inventó la correcta
   }
   // Nadie acertó la verdadera (y hubo votos): el host engañó a toda la mesa.
   const real = r.options.find((o) => o.authorId === null);
@@ -202,6 +206,30 @@ function scoreRound(room) {
     number: r.number, hostId: r.hostId, word: r.word, type: r.type, definition: r.definition, delta,
   });
   room.phase = 'results';
+}
+
+// Juez automático: cada definición enviada se evalúa en segundo plano; al revelar se espera lo que falte.
+const judging = new Map(); // `${code}:${ronda}:${pid}` → promesa
+function startJudging(room, pid) {
+  const r = room.round, text = r.submissions[pid];
+  if (!judge.enabled() || !text) return;
+  const key = `${room.code}:${r.number}:${pid}`;
+  r.verdicts = r.verdicts || {};
+  const p = judge.judge(r.word, r.definition, text)
+    .then((ok) => { if (room.round === r && r.submissions[pid] === text) r.verdicts[pid] = { text, ok }; })
+    .catch((e) => console.error(`juez (${room.code}, ${r.word}):`, e.message))
+    .finally(() => { if (judging.get(key) === p) judging.delete(key); scheduleSave(); });
+  judging.set(key, p);
+}
+async function settleJudgments(room) {
+  const r = room.round;
+  const pending = r.participants.map((pid) => judging.get(`${room.code}:${r.number}:${pid}`)).filter(Boolean);
+  if (!pending.length) return;
+  await Promise.race([Promise.all(pending), new Promise((ok) => setTimeout(ok, JUDGE_WAIT_MS))]);
+}
+function isCorrect(r, o) {
+  const v = o.authorId !== null && r.verdicts && r.verdicts[o.authorId];
+  return !!(v && v.ok === true && v.text === o.text);
 }
 
 // A quién se está esperando en cada fase (a quién le cae el tomate).
@@ -266,7 +294,7 @@ function removePlayer(room, pid) {
   if (room.players.length === 0) rooms.delete(room.code);
 }
 
-function applyAction(room, player, body) {
+async function applyAction(room, player, body) {
   const type = body.type;
   const r = room.round;
   const isAdmin = player.id === room.adminId;
@@ -361,6 +389,7 @@ function applyAction(room, player, body) {
       needPhase('writing');
       if (!isParticipant) throw new GameError('En esta ronda no te toca escribir.', 403);
       r.submissions[player.id] = cleanText(body.text);
+      startJudging(room, player.id);
       maybeAutoAdvance(room);
       break;
     }
@@ -399,6 +428,7 @@ function applyAction(room, player, body) {
     }
     case 'reveal': {
       needHostOrAdmin(); needPhase('voted');
+      await settleJudgments(room);
       scoreRound(room);
       break;
     }
@@ -486,7 +516,8 @@ function viewFor(room, me) {
         authorName: o.authorId === null ? null : nameOf(room, o.authorId),
         mine: o.authorId === me.id,
         voters: o.votes.map((v) => nameOf(room, v)),
-        points: o.authorId === null ? o.votes.length : o.votes.length,
+        points: o.votes.length,
+        correct: !!o.correct,
       }));
       rv.delta = r.scoring;
       rv.hostBonus = r.hostBonus || 0;
@@ -727,7 +758,7 @@ async function handle(req, res) {
   if (sub === 'action' && req.method === 'POST') {
     const body = await readBody(req);
     const player = getPlayer(room, body.token);
-    applyAction(room, player, body);
+    await applyAction(room, player, body);
     touch(room);
     scheduleSave();
     if (rooms.has(room.code)) broadcast(room); else broadcastGone(room.code);

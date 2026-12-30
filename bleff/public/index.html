@@ -86,6 +86,7 @@
   .opt.real fig-seal { position: absolute; right: 12px; top: 10px; width: 88px; }
   .opt .meta { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-top: 8px; font-size: .9rem; color: inherit; }
   .opt .badge { background: var(--ink); color: #fff; border-radius: 999px; padding: 3px 12px; font-weight: 800; font-size: .85rem; }
+  .opt .badge.ok { background: var(--ok); }
   .opt .who { margin-top: 10px; padding-top: 9px; border-top: 1.5px solid var(--line); font-size: .92rem; line-height: 1.6; }
   .opt.real .who { margin-right: -90px; }
   .opt .who .line + .line { margin-top: 2px; }
@@ -489,7 +490,7 @@
         <h3>Cómo se juega</h3>
         <p class="small">En cada ronda uno es el <b>host</b>: elige una palabra rara y la lee en voz alta. Los demás escriben en su celular una definición inventada que suene de diccionario.</p>
         <p class="small">El host lee todas las definiciones mezcladas con la verdadera. Cada uno vota la que cree real.</p>
-        <p class="small"><b>Puntos:</b> 1 por cada voto que recibe tu definición, y 1 si acertás la verdadera. El host suma 3 solo si nadie acierta la verdadera.</p>
+        <p class="small"><b>Puntos:</b> 1 por cada voto que recibe tu definición, 1 si acertás la verdadera y 2 si tu definición inventada resulta ser correcta. El host suma 3 solo si nadie acierta la verdadera.</p>
       </div>`;
   }
 
@@ -614,10 +615,11 @@
     el.className = 'guide' + (turn ? ' turn' : '');
     const body = text.replace(/^(Te toca|Esperá|Escuchá): |^Fin del juego\. /, '');
     const waiting = !turn && st.phase !== 'finished';
-    el.innerHTML = `<span class="tagcol"><span class="tag">${tag}</span>${waiting ? '<span class="dots"><i></i><i></i><i></i></span>' : ''}</span><span class="body">${body.charAt(0).toUpperCase() + body.slice(1)}</span>`;
+    const html = `<span class="tagcol"><span class="tag">${tag}</span>${waiting ? '<span class="dots"><i></i><i></i><i></i></span>' : ''}</span><span class="body">${body.charAt(0).toUpperCase() + body.slice(1)}</span>`;
+    if (el.dataset.html !== html) { el.dataset.html = html; el.innerHTML = html; }
     let fab = $app.querySelector('#hurry');
     if (!fab) { fab = document.createElement('div'); fab.id = 'hurry'; $app.appendChild(fab); }
-    fab.innerHTML = hurryBtn;
+    if (fab.dataset.html !== hurryBtn) { fab.dataset.html = hurryBtn; fab.innerHTML = hurryBtn; }
   }
 
   // ----------------------------------------------------------- Tomatazo
@@ -636,10 +638,11 @@
     const paint = document.createElement('canvas'), mask = document.createElement('canvas'), view = document.createElement('canvas');
     wrap.appendChild(view);
     document.body.appendChild(wrap);
-    const dpr = Math.min(window.devicePixelRatio || 1, 2);
-    T.W = innerWidth; T.H = innerHeight;
+    // A 1x alcanza (la pulpa no necesita nitidez) y cuesta hasta 9 veces menos que a la resolución del teléfono.
+    const dpr = 1;
+    T.W = innerWidth; T.H = innerHeight; T.dpr = dpr;
     for (const c of [paint, mask, view]) { c.width = T.W * dpr; c.height = T.H * dpr; c.getContext('2d').scale(dpr, dpr); }
-    Object.assign(T, { wrap, paint, mask, view, splats: [], wiped: 0, last: 0, lx: null, ly: null });
+    Object.assign(T, { wrap, paint, mask, view, splats: [], wiped: 0, last: 0, drawn: 0, lx: null, ly: null, dirty: true });
     // Limpiar con el dedo: borra en la máscara; con suficiente recorrido (según cuántas manchas), se va todo.
     const mctx = mask.getContext('2d');
     const wipe = (e) => {
@@ -647,7 +650,7 @@
       mctx.fillStyle = '#000'; mctx.strokeStyle = '#000'; mctx.lineWidth = 56; mctx.lineCap = 'round'; mctx.lineJoin = 'round';
       if (T.lx !== null) { mctx.beginPath(); mctx.moveTo(T.lx, T.ly); mctx.lineTo(x, y); mctx.stroke(); T.wiped += Math.hypot(x - T.lx, y - T.ly); }
       else { mctx.beginPath(); mctx.arc(x, y, 28, 0, Math.PI * 2); mctx.fill(); }
-      T.lx = x; T.ly = y;
+      T.lx = x; T.ly = y; T.dirty = true;
       const live = T.splats.filter((sp) => !sp.gone).length;
       if (T.wiped > Math.max(T.W, T.H) * (1.6 + 0.6 * live)) tomatoFinish();
     };
@@ -689,11 +692,14 @@
     }
     const seeds = []; for (let i = 0; i < 14; i++) { const a = rnd(0, Math.PI * 2), d = rnd(0, R * .9); seeds.push({ x: cx + Math.cos(a) * d, y: cy + Math.sin(a) * d, rot: rnd(0, Math.PI) }); }
     const drips = []; for (let i = 0; i < 9; i++) { const x = cx + rnd(-R * .9, R * .9); drips.push({ x, y: cy + rnd(0, R * .6), len: 0, max: rnd(60, T.H * .45), speed: rnd(14, 36), w: rnd(6, 16) }); }
-    return { cx, cy, R, blobs, seeds, drips, born: performance.now(), gone: false };
+    return { cx, cy, R, blobs, seeds, drips, born: performance.now(), gone: false, still: null };
   }
 
-  function drawSplat(ctx, sp, dt, alpha) {
-    ctx.globalAlpha = .92 * alpha;
+  // La parte quieta de la mancha (pulpa, semillas, brillo) se dibuja una sola vez en su propio canvas.
+  function splatStill(sp) {
+    if (sp.still) return sp.still;
+    const c = document.createElement('canvas'); c.width = T.W * T.dpr; c.height = T.H * T.dpr;
+    const ctx = c.getContext('2d'); ctx.scale(T.dpr, T.dpr);
     for (const b of sp.blobs) {
       ctx.fillStyle = b.color; ctx.beginPath();
       if (b.poly) {
@@ -705,15 +711,27 @@
       } else ctx.arc(b.x, b.y, b.r, 0, Math.PI * 2);
       ctx.fill();
     }
-    for (const d of sp.drips) {
-      d.len = Math.min(d.max, d.len + d.speed * dt);
-      ctx.fillStyle = reds[1]; ctx.beginPath();
-      ctx.roundRect(d.x - d.w / 2, d.y, d.w, d.len, d.w / 2); ctx.fill();
-      ctx.beginPath(); ctx.arc(d.x, d.y + d.len, d.w * .7, 0, Math.PI * 2); ctx.fill();
-    }
     ctx.fillStyle = '#f3d26b';
     for (const sd of sp.seeds) { ctx.save(); ctx.translate(sd.x, sd.y); ctx.rotate(sd.rot); ctx.beginPath(); ctx.ellipse(0, 0, 5, 3, 0, 0, Math.PI * 2); ctx.fill(); ctx.restore(); }
-    ctx.globalAlpha = .25 * alpha; ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.ellipse(sp.cx - sp.R * .3, sp.cy - sp.R * .35, sp.R * .25, sp.R * .12, -.6, 0, Math.PI * 2); ctx.fill();
+    ctx.globalAlpha = .27; ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.ellipse(sp.cx - sp.R * .3, sp.cy - sp.R * .35, sp.R * .25, sp.R * .12, -.6, 0, Math.PI * 2); ctx.fill();
+    return (sp.still = c);
+  }
+
+  // Avanza los chorreones; devuelve true si alguno sigue bajando.
+  function dripStep(sp, dt) {
+    let moving = false;
+    for (const d of sp.drips) { if (d.len < d.max) { d.len = Math.min(d.max, d.len + d.speed * dt); moving = true; } }
+    return moving;
+  }
+
+  function drawSplat(ctx, sp, alpha) {
+    ctx.globalAlpha = .92 * alpha;
+    ctx.drawImage(splatStill(sp), 0, 0, T.W, T.H);
+    ctx.fillStyle = reds[1];
+    for (const d of sp.drips) {
+      ctx.beginPath(); ctx.roundRect(d.x - d.w / 2, d.y, d.w, d.len, d.w / 2); ctx.fill();
+      ctx.beginPath(); ctx.arc(d.x, d.y + d.len, d.w * .7, 0, Math.PI * 2); ctx.fill();
+    }
     ctx.globalAlpha = 1;
   }
 
@@ -721,23 +739,32 @@
     if (!T.wrap) return;
     if (!T.last) T.last = t;
     const dt = Math.min(.1, (t - T.last) / 1000); T.last = t;
-    const pctx = T.paint.getContext('2d'), vctx = T.view.getContext('2d');
-    pctx.clearRect(0, 0, T.W, T.H);
-    let live = 0;
+    let live = 0, moving = false;
     for (const sp of T.splats) {
       if (sp.gone) continue;
       const age = t - sp.born;
-      if (age >= TOMATO_TTL) { sp.gone = true; continue; }
-      const alpha = age > TOMATO_TTL - 700 ? (TOMATO_TTL - age) / 700 : 1; // se desvanece al final
-      drawSplat(pctx, sp, dt, alpha);
+      if (age >= TOMATO_TTL) { sp.gone = true; T.dirty = true; continue; }
+      if (dripStep(sp, dt)) moving = true;
+      if (age > TOMATO_TTL - 700) moving = true; // se desvanece al final
       live++;
+    }
+    if (!live && T.splats.length) { tomatoFinish(); return; }
+    // Mientras solo chorrea, 30 cuadros por segundo alcanzan y el teléfono queda libre para escribir;
+    // si no pasa nada (ni chorrea ni limpian), no se dibuja.
+    if (!T.dirty && (!moving || t - T.drawn < 33)) { T.raf = requestAnimationFrame(tomatoFrame); return; }
+    T.dirty = false; T.drawn = t;
+    const pctx = T.paint.getContext('2d'), vctx = T.view.getContext('2d');
+    pctx.clearRect(0, 0, T.W, T.H);
+    for (const sp of T.splats) {
+      if (sp.gone) continue;
+      const age = t - sp.born;
+      drawSplat(pctx, sp, age > TOMATO_TTL - 700 ? (TOMATO_TTL - age) / 700 : 1);
     }
     vctx.clearRect(0, 0, T.W, T.H);
     vctx.drawImage(T.paint, 0, 0, T.W, T.H);
     vctx.globalCompositeOperation = 'destination-out';
     vctx.drawImage(T.mask, 0, 0, T.W, T.H);
     vctx.globalCompositeOperation = 'source-over';
-    if (!live && T.splats.length) { tomatoFinish(); return; }
     T.raf = requestAnimationFrame(tomatoFrame);
   }
 
@@ -755,7 +782,7 @@
     setTimeout(() => {
       if (T.wrap !== wrap) return;
       fly.remove();
-      T.splats.push(makeSplat(cx, cy));
+      T.splats.push(makeSplat(cx, cy)); T.dirty = true;
       const cap = document.createElement('div');
       cap.className = 'cap'; cap.innerHTML = `${emoji || ''} ${esc(from)} te apura`;
       cap.style.left = `${cx}px`; cap.style.top = `${Math.max(60, cy - T.H * .22)}px`;
@@ -804,7 +831,7 @@
             <summary>Cómo se juega</summary>
             <p class="small">En cada ronda uno es el <b>host</b>: elige una palabra rara y la lee en voz alta. Los demás escriben una definición inventada que suene de diccionario.</p>
             <p class="small">El host lee todas las definiciones mezcladas con la verdadera. Cada uno vota la que cree real.</p>
-            <p class="small"><b>Puntos:</b> 1 por cada voto que recibe tu definición, y 1 si acertás la verdadera. El host suma 3 solo si nadie acierta la verdadera.</p>
+            <p class="small"><b>Puntos:</b> 1 por cada voto que recibe tu definición, 1 si acertás la verdadera y 2 si tu definición inventada resulta ser correcta. El host suma 3 solo si nadie acierta la verdadera.</p>
             <p class="small">Si cerrás la ventana, no pasa nada: al volver a abrir el link seguís en tu lugar.</p>
           </details>
         </div>`;
@@ -929,8 +956,9 @@
             const names = pills(o.voters);
             const who = o.isReal
               ? `<div class="line">${o.voters.length ? `<b>Acertaron:</b> ${names} <span class="pts">+1 cada uno</span>` : `Nadie la acertó.${r.hostBonus ? ` <span class="pts">+${r.hostBonus} para ${esc(r.hostName)}</span>` : ''}`}</div>`
-              : `<div class="line">${o.voters.length ? `<b>Le creyeron:</b> ${names} <span class="pts">+${o.voters.length} para ${esc(o.authorName)}</span>` : 'Nadie le creyó.'}</div>`;
-            const head = o.isReal ? '<span class="badge">Verdadera</span>' : pill(o.authorName) + (o.mine ? ' <span class="muted small">(vos)</span>' : '');
+              : `<div class="line">${o.voters.length ? `<b>Le creyeron:</b> ${names} <span class="pts">+${o.voters.length} para ${esc(o.authorName)}</span>` : 'Nadie le creyó.'}</div>` +
+                (o.correct ? `<div class="line">¡Y era correcta! <span class="pts">+2 para ${esc(o.authorName)}</span></div>` : '');
+            const head = o.isReal ? '<span class="badge">Verdadera</span>' : pill(o.authorName) + (o.mine ? ' <span class="muted small">(vos)</span>' : '') + (o.correct ? ' <span class="badge ok">Correcta</span>' : '');
             return `
             <div class="opt${o.isReal ? ' real' : ''}">
               ${o.isReal ? '<fig-seal a="mouth" b="nose" key="real"></fig-seal>' : ''}<div class="line" style="margin-bottom:6px">${head}</div>
