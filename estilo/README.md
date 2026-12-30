@@ -28,6 +28,7 @@ Colors come in pairs: `--on` on `--field`, `--ink` on `--paper` and `--tint`, `-
 
 - `<fig-seal a="eye" b="dagger">`: the seal, with one picture for each tilt.
 - `<fig-foil key="secret" calm>`: a foil panel behind a secret; `calm` fades the foil so text can be read. `key` keeps the tilt when the page redraws.
+- `shape` and `icon` on a `<fig-foil>` change its outline (`globo`, `nube`, `redonda`, `estallido`, `estampilla`, `marco`) and put a picture on it while it is covered. `<fig-icon shape icon>` is the same pair, small and flat, for lists.
 - `class="cut"` on a button: the lobed sticker. Set `--cut: var(--cut-pop)` or `var(--cut-ink)`; `--k` scales the lobes. It turns to foil while pressed.
 
 ## Rules

@@ -1,6 +1,8 @@
 /* Figurita dificil: the holographic foil of Juegos Nico.
    <fig-seal a="eye" b="dagger"></fig-seal>  a round seal with two hidden pictures; drag or tilt to switch
-   <fig-foil></fig-foil>                     foil filling its parent; add the attribute "calm" to put text on it
+   <fig-foil></fig-foil>                     foil filling its parent; add the attribute "calm" to put text on it,
+                                             shape="..." to change its outline and icon="..." for a picture on it
+   <fig-icon shape="nube" icon="pregunta">   the same outline and picture, small and in flat ink
    Also sets --foil-img on :root, used by buttons while they are pressed.
    Source of truth: estilo/figurita.js in nicoduo/acadia-trip-plan. */
 (() => {
@@ -31,6 +33,12 @@ impostor(c){dot(c,0,0,35);hole(c,()=>{c.beginPath();c.moveTo(-40,-19);c.quadrati
  [-1,1].forEach(s=>{c.beginPath();c.ellipse(s*15,-9,8,4.6,s*.2,0,T);c.fill()})},
 globo(c){c.beginPath();c.roundRect(-34,-31,68,48,20);c.fill();poly(c,[[-20,10],[-21,37],[4,14]]);c.fill();hole(c,()=>[-16,0,16].forEach(x=>dot(c,x,-7,5)))},
 corazon(c){c.beginPath();c.roundRect(-34,-31,68,48,20);c.fill();poly(c,[[20,10],[21,37],[-4,14]]);c.fill();hole(c,()=>{c.beginPath();c.moveTo(0,11);c.bezierCurveTo(-30,-8,-14,-32,0,-17);c.bezierCurveTo(14,-32,30,-8,0,11);c.fill()})},
+puntos(c){[-27,0,27].forEach(x=>dot(c,x,0,10))},
+pregunta(c){word(c,'?',84,4)},
+mesa(c){dot(c,0,0,24);hole(c,()=>[0,1,2,3].forEach(i=>dot(c,Math.cos(i*T/4)*14,Math.sin(i*T/4)*14,5)));c.lineWidth=9;c.lineCap='round';for(let i=0;i<4;i++){c.beginPath();c.arc(0,0,36,i*T/4-.42,i*T/4+.42);c.stroke()}},
+rayo(c){poly(c,[[9,-38],[-23,7],[-3,7],[-9,38],[23,-9],[3,-9]]);c.lineJoin='round';c.lineWidth=4;c.fill();c.stroke()},
+amor(c){c.beginPath();c.moveTo(0,33);c.bezierCurveTo(-60,-6,-28,-50,0,-19);c.bezierCurveTo(28,-50,60,-6,0,33);c.fill()},
+camara(c){c.beginPath();c.roundRect(-35,-19,70,48,11);c.fill();c.beginPath();c.roundRect(-14,-30,28,18,6);c.fill();hole(c,()=>{dot(c,0,5,16);dot(c,25,-9,3.4)});dot(c,0,5,9.5)},
 target(c){dot(c,0,0,34);hole(c,()=>dot(c,0,0,25.5));dot(c,0,0,17.5);hole(c,()=>dot(c,0,0,9));dot(c,0,0,4)},
 };
 const scal=(c,R)=>{c.beginPath();for(let i=0;i<=240;i++){const a=i/240*T,r=R*(.925+.075*Math.pow(Math.abs(Math.cos(a*5)),.7));c[i?'lineTo':'moveTo'](Math.cos(a)*r,Math.sin(a)*r)}c.closePath()};
@@ -38,6 +46,22 @@ const lobed=(w,h,rad,size,dep)=>{const W=w-2*dep,H=h-2*dep,R=Math.min(rad,W/2,H/
 const at=d=>{d=(d+L)%L;const g=[[a,t=>[R+t,0]],[q,t=>[W-R+Math.sin(t/R)*R,R-Math.cos(t/R)*R]],[b,t=>[W,R+t]],[q,t=>[W-R+Math.cos(t/R)*R,H-R+Math.sin(t/R)*R]],[a,t=>[W-R-t,H]],[q,t=>[R-Math.sin(t/R)*R,H-R+Math.cos(t/R)*R]],[b,t=>[0,H-R-t]],[q,t=>[R-Math.cos(t/R)*R,R-Math.sin(t/R)*R]]];
 for(const[len,f]of g){if(d<=len)return f(d);d-=len}return[R,0]};
 const o=new Path2D();let p=at(a/2);o.moveTo(p[0]+dep,p[1]+dep);for(let i=1;i<=n;i++){const z=at(a/2+i*L/n),x=z[0]-p[0],y=z[1]-p[1],l=Math.hypot(x,y)||1,k=dep*1.9;o.bezierCurveTo(p[0]+dep+y/l*k*.75+x*.08,p[1]+dep-x/l*k*.75+y*.08,z[0]+dep+y/l*k*.75-x*.08,z[1]+dep-x/l*k*.75-y*.08,z[0]+dep,z[1]+dep);p=z}o.closePath();return o};
+
+/* outlines a foil can take; d is one CSS pixel. The text area of each is up to the page. */
+const SHAPE={
+lobulos:(w,h,d)=>lobed(w,h,34*d,30*d,6*d),
+nube:(w,h,d)=>lobed(w,h,58*d,66*d,13*d),
+globo(w,h,d){const o=new Path2D(),t=28*d,b=h-t,r=Math.min(46*d,b/2),x=w*.2;o.moveTo(r,0);o.arcTo(w,0,w,b,r);o.arcTo(w,b,0,b,r);o.lineTo(x+44*d,b);o.quadraticCurveTo(x+20*d,b+6*d,x-6*d,h);o.quadraticCurveTo(x+4*d,b+10*d,x,b);o.arcTo(0,b,0,0,r);o.arcTo(0,0,w,0,r);o.closePath();return o},
+redonda(w,h){const o=new Path2D(),q=v=>Math.sign(v)*Math.pow(Math.abs(v),2/2.9);for(let i=0;i<180;i++){const a=i/180*T;o[i?'lineTo':'moveTo'](w/2+q(Math.cos(a))*w/2,h/2+q(Math.sin(a))*h/2)}o.closePath();return o},
+estallido(w,h,d){const o=new Path2D(),k=15*d,side=(x,y,X,Y,nx,ny)=>{const n=Math.max(3,Math.round(Math.hypot(X-x,Y-y)/(40*d))),a=[];for(let i=0;i<n;i++){const f=i/n,g=(i+.5)/n;a.push([x+(X-x)*f,y+(Y-y)*f],[x+(X-x)*g+nx*k,y+(Y-y)*g+ny*k])}return a};
+const p=[...side(k,k,w-k,k,0,-1),...side(w-k,k,w-k,h-k,1,0),...side(w-k,h-k,k,h-k,0,1),...side(k,h-k,k,k,-1,0)],m=(a,b)=>[(a[0]+b[0])/2,(a[1]+b[1])/2],n=p.length;
+o.moveTo(...m(p[n-1],p[0]));p.forEach((v,i)=>{const e=m(v,p[(i+1)%n]);o.arcTo(v[0],v[1],e[0],e[1],3.5*d);o.lineTo(...e)});o.closePath();return o},
+estampilla(w,h,d){const o=new Path2D(),r=7*d,q=20*d,row=(x,y,X,Y,a)=>{const L=Math.hypot(X-x,Y-y),n=Math.max(2,Math.round(L/(24*d))),ux=(X-x)/L,uy=(Y-y)/L;for(let i=0;i<n;i++){const s=L*(i+.5)/n;o.lineTo(x+ux*(s-r),y+uy*(s-r));o.arc(x+ux*s,y+uy*s,r,a+Math.PI,a,true)}o.lineTo(X,Y)};
+o.moveTo(q,0);row(q,0,w-q,0,0);o.arcTo(w,0,w,q,q);row(w,q,w,h-q,T/4);o.arcTo(w,h,w-q,h,q);row(w-q,h,q,h,T/2);o.arcTo(0,h,0,h-q,q);row(0,h-q,0,q,T*3/4);o.arcTo(0,0,q,0,q);o.closePath();return o},
+marco(w,h,d){const o=new Path2D(),r=30*d,c=9*d;o.moveTo(r+c,0);o.lineTo(w-r-c,0);o.quadraticCurveTo(w-r,0,w-r,c);o.quadraticCurveTo(w-r+2*d,r-2*d,w-c,r);o.quadraticCurveTo(w,r,w,r+c);o.lineTo(w,h-r-c);o.quadraticCurveTo(w,h-r,w-c,h-r);o.quadraticCurveTo(w-r+2*d,h-r+2*d,w-r,h-c);o.quadraticCurveTo(w-r,h,w-r-c,h);o.lineTo(r+c,h);o.quadraticCurveTo(r,h,r,h-c);o.quadraticCurveTo(r-2*d,h-r+2*d,c,h-r);o.quadraticCurveTo(0,h-r,0,h-r-c);o.lineTo(0,r+c);o.quadraticCurveTo(0,r,c,r);o.quadraticCurveTo(r-2*d,r-2*d,r,c);o.quadraticCurveTo(r,0,r+c,0);o.closePath();return o}
+};
+/* a picture in one flat color, on its own layer because pictures cut holes in themselves */
+const stamp=(c,name,x,y,size,col)=>{const o=document.createElement('canvas');o.width=o.height=Math.ceil(size);const k=o.getContext('2d');k.fillStyle=k.strokeStyle=col;k.translate(size/2,size/2);k.scale(size/100,size/100);pic[name](k);c.drawImage(o,x-size/2,y-size/2)};
 
 /* one WebGL context draws every foil; each element copies the result to its own canvas */
 const gc=document.createElement('canvas'),gl=gc.getContext('webgl',{premultipliedAlpha:false});const U={};let blank=null;
@@ -113,11 +137,19 @@ static get observedAttributes(){return['calm']}
 attributeChangedCallback(){if(this.s){this.s.X=this.rest();kick()}}
 rest(){return this.hasAttribute('calm')?.8:0}
 init(){this.s.X=this.rest()}
-paint(){const[w,h,d]=this.size();if(!w||!h)return;const c=this.cv.getContext('2d'),W=w-3*d,H=h-5*d;c.setTransform(1,0,0,1,0,0);c.clearRect(0,0,w,h);const k=w+'x'+h;if(this.k!==k){this.k=k;this.g=lobed(W,H,34*d,30*d,6*d)}
+paint(){const[w,h,d]=this.size();if(!w||!h)return;const c=this.cv.getContext('2d'),W=w-3*d,H=h-5*d;c.setTransform(1,0,0,1,0,0);c.clearRect(0,0,w,h);const f=this.getAttribute('shape')||'lobulos',k=w+'x'+h+f;if(this.k!==k){this.k=k;this.g=SHAPE[f](W,H,d)}
 c.save();c.translate(1.5*d,3*d);c.fillStyle='rgba(0,0,0,.28)';c.fill(this.g);c.restore();c.save();c.clip(this.g);
 /* the shader calms down only on wide shapes, so draw wide and stretch */
 const q=Math.min(h,Math.floor(w/1.3));if(!this.t)this.t=document.createElement('canvas');this.t.width=w;this.t.height=q;metal(this.t.getContext('2d'),w,q,null,this.s.x,this.s.y,palette(this));c.drawImage(this.t,0,0,w,h);
-if(this.s.x>0){c.fillStyle=`rgba(255,255,255,${Math.min(.42,this.s.x*.5)})`;c.fillRect(0,0,w,h)}c.restore()}});
+if(this.s.x>0){c.fillStyle=`rgba(255,255,255,${Math.min(.42,this.s.x*.5)})`;c.fillRect(0,0,w,h)}
+const pi=this.getAttribute('icon'),al=1-this.s.x/.4;if(pi&&al>0){c.globalAlpha=Math.min(1,al);stamp(c,pi,W/2,H*.4,Math.min(W*.5,H*.56),getComputedStyle(this).getPropertyValue('--ink').trim()||'#07333c')}
+c.restore()}});
+customElements.define('fig-icon',class extends Base{
+rest(){return 0}
+paint(){const[w,h]=this.size();if(!w||!h)return;const c=this.cv.getContext('2d'),st=getComputedStyle(this),f=this.getAttribute('shape'),d=w/190;c.setTransform(1,0,0,1,0,0);c.clearRect(0,0,w,h);
+c.fillStyle=st.getPropertyValue('--ink').trim();c.fill(SHAPE[f](w,h,d));stamp(c,this.getAttribute('icon'),w/2,h*(f==='globo'?.42:.5),h*.62,st.getPropertyValue('--paper').trim())}});
+/* pictures made of letters need the font */
+document.fonts&&document.fonts.load('900 40px "Sansita Swashed"','?').then(()=>{for(const e of live)e.dirty=true;kick()},()=>{});
 /* phones that share their tilt without asking (Android) move every seal */
 addEventListener('deviceorientation',e=>{if(e.gamma==null)return;for(const el of live)if(el.localName==='fig-seal'){el.s.X=clamp(e.gamma/28);el.s.Y=clamp((e.beta-40)/45)}kick()});
 /* pressed buttons turn to foil */

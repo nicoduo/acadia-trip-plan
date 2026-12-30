@@ -56,6 +56,7 @@
 }
 .cut:focus-visible { outline: 3px solid currentColor; outline-offset: 4px; }
 fig-seal { display: block; aspect-ratio: 1; touch-action: pan-y; cursor: ew-resize; user-select: none; -webkit-user-select: none; }
+fig-icon { display: block; }
 fig-foil { display: block; position: absolute; inset: 0; pointer-events: none; }
 /* scalloped lower edge for a full-width band; the band sets --edge to its own color */
 .scallop { position: relative; }

@@ -88,7 +88,7 @@ to `$DATA_DIR/impostor.json`; rooms expire after 7 days. `npm test` runs the rul
 
 Question cards for a family, inspired by the *Che, Contame* Familia decks. One phone goes around the
 table; there are no points and no rooms. Each card says who reads it and who they ask (or the whole
-table), comes face down under foil until the reader turns it over, and can be passed. Everyone says
+table), comes face down under foil until the reader turns it over, and can be passed. Each deck has its own outline and a picture on the back. Everyone says
 whether they are a parent, a child or another relative, so "you" and "me" on the cards fit whoever
 asks and answers. The deeper cards only show up after the first 6.
 

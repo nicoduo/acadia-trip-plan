@@ -69,6 +69,20 @@
   .carta .q.long { font-size: 27px; }
   .secret.carta { padding: 34px 30px 40px; min-height: 260px; }
   .secret.carta .q { margin-top: 10px; }
+  /* each deck has its own outline; the text keeps clear of it */
+  .secret.carta { min-height: 290px; }
+  .secret.carta .cover { place-items: end center; padding-bottom: 34px; }
+  .secret[data-shape=globo] { padding-bottom: 66px; }
+  .secret[data-shape=globo] .cover { padding-bottom: 54px; }
+  .secret[data-shape=nube] { padding: 44px 38px 50px; }
+  .secret[data-shape=redonda] { padding: 48px 38px 56px; min-height: 330px; }
+  .secret[data-shape=redonda] .cover { padding-bottom: 46px; }
+  .secret[data-shape=estallido] { padding: 46px 36px 52px; }
+  .secret[data-shape=estallido] .cover { padding-bottom: 42px; }
+  .secret[data-shape=marco] { padding: 44px 36px 50px; }
+  fig-icon { width: 62px; height: 50px; flex: none; }
+  .deck { display: flex; gap: 14px; align-items: center; }
+  .deck > span { min-width: 0; }
   .carta.turn { animation: turn .32s ease-out; }
   @keyframes turn { from { transform: perspective(900px) rotateY(88deg); } }
   @media (prefers-reduced-motion: reduce) { .carta.turn { animation: none; } }
@@ -102,6 +116,11 @@
     retos: ['Retos', 'Cosas para hacer en vez de contestar.'],
     frente: ['Sin vueltas', 'Lo que nunca se dijeron. Aparecen cuando la charla ya arrancó.'],
     fotos: ['Álbum de fotos', 'Tengan a mano fotos viejas, en papel o en el celu.'],
+  };
+  // The outline and the picture on the back of each deck.
+  const LOOK = {
+    verso: ['globo', 'puntos'], conoces: ['nube', 'pregunta'], mesa: ['redonda', 'mesa'],
+    retos: ['estallido', 'rayo'], frente: ['estampilla', 'amor'], fotos: ['marco', 'camara'],
   };
   const ROLES = { padres: 'Mamá o papá', hijos: 'Hijo o hija', otro: 'Otro familiar' };
 
@@ -182,7 +201,7 @@
       <button class="cut primary" data-action="start" ${missing() ? 'disabled' : ''}>${missing() || 'Empezar'}</button>
       <div class="card" style="margin-top:26px"><h2>Mazos</h2><ul>${groups.map(([k, [name, help]]) => {
         const on = s.groups.includes(k), few = decks && s.players.length < decks[k].min ? ` Desde ${decks[k].min} jugadores.` : '';
-        return `<li><span>${name}<br><span class="small soft" style="font-weight:400">${help}${few}</span></span>
+        return `<li><span class="deck"><fig-icon key="${k}" shape="${LOOK[k][0]}" icon="${LOOK[k][1]}"></fig-icon><span>${name}<br><span class="small soft" style="font-weight:400">${help}${few}</span></span></span>
           <button class="opt switch" role="switch" data-action="group" data-key="${k}" aria-checked="${on}" aria-pressed="${on}" aria-label="${name}">${on ? 'Sí' : 'No'}</button></li>`;
       }).join('')}</ul></div>${footer}`;
   }
@@ -195,11 +214,12 @@
       senalen: 'A la cuenta de tres, todos señalan a la vez.',
       reto: closing ? '' : `Lo hace ${asked}, con ${reader}.`,
     }[card.t] || (card.g === 'fotos' ? 'Quien escucha repregunta una vez.' : '');
+    const [shape, icon] = LOOK[card.g];
     return `
       <div class="top"><span>Contame Una</span>${closing ? '<span>Última carta</span>' : '<button class="text in" data-action="finish">Terminar</button>'}</div>
       <h1>${reader} ${card.t === 'reto' ? 'le lee un reto a' : all ? 'le lee a' : 'le pregunta a'} ${asked}</h1>
-      <div class="secret carta ${shown ? 'on' : ''}" id="card" data-action="turn" role="button" tabindex="0" aria-pressed="${shown}">
-        <fig-foil key="card" ${shown ? 'calm' : ''}></fig-foil>
+      <div class="secret carta ${shown ? 'on' : ''}" id="card" data-shape="${shape}" data-action="turn" role="button" tabindex="0" aria-pressed="${shown}">
+        <fig-foil key="card" shape="${shape}" icon="${icon}" ${shown ? 'calm' : ''}></fig-foil>
         <div class="in" ${shown ? '' : 'aria-hidden="true"'}><div class="label">${GROUPS[card.g][0]}</div>
           <p class="q ${card.x.length > 85 ? 'long' : ''}">${esc(card.x)}</p></div>
         <div class="cover"><span>${reader}, dala vuelta</span></div></div>
