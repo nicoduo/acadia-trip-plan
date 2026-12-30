@@ -31,8 +31,6 @@ impostor(c){dot(c,0,0,35);hole(c,()=>{c.beginPath();c.moveTo(-40,-19);c.quadrati
  [-1,1].forEach(s=>{c.beginPath();c.ellipse(s*15,-9,8,4.6,s*.2,0,T);c.fill()})},
 globo(c){c.beginPath();c.roundRect(-34,-31,68,48,20);c.fill();poly(c,[[-20,10],[-21,37],[4,14]]);c.fill();hole(c,()=>[-16,0,16].forEach(x=>dot(c,x,-7,5)))},
 corazon(c){c.beginPath();c.roundRect(-34,-31,68,48,20);c.fill();poly(c,[[20,10],[21,37],[-4,14]]);c.fill();hole(c,()=>{c.beginPath();c.moveTo(0,11);c.bezierCurveTo(-30,-8,-14,-32,0,-17);c.bezierCurveTo(14,-32,30,-8,0,11);c.fill()})},
-verdad(c){c.rotate(-.12);word(c,'¡Verdad!',17)},
-verso(c){c.rotate(-.12);word(c,'¡Verso!',20)},
 target(c){dot(c,0,0,34);hole(c,()=>dot(c,0,0,25.5));dot(c,0,0,17.5);hole(c,()=>dot(c,0,0,9));dot(c,0,0,4)},
 };
 const scal=(c,R)=>{c.beginPath();for(let i=0;i<=240;i++){const a=i/240*T,r=R*(.925+.075*Math.pow(Math.abs(Math.cos(a*5)),.7));c[i?'lineTo':'moveTo'](Math.cos(a)*r,Math.sin(a)*r)}c.closePath()};

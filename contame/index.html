@@ -31,13 +31,11 @@
   button.text { background: none; border: 0; color: inherit; min-height: 48px; padding: 8px 6px; font-weight: 700; text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 4px; }
   button.text.in { width: auto; min-height: 44px; margin: 0; font-size: 15px; flex: none; }
   button:disabled { opacity: .5; cursor: default; }
-  :is(button.text, a, .secret, .opt, .pick):focus-visible { outline: 3px solid currentColor; outline-offset: 3px; border-radius: 24px; }
+  :is(button.text, a, .secret, .opt):focus-visible { outline: 3px solid currentColor; outline-offset: 3px; border-radius: 24px; }
   label { display: block; font-weight: 700; margin-top: 14px; }
   input { width: 100%; font: inherit; padding: 13px 20px; border-radius: 999px; border: 2px solid var(--ink); background: #fff; color: var(--ink); margin-top: 6px; min-width: 0; }
   input:focus { outline: 3px solid var(--pop); outline-offset: 1px; }
   input::placeholder { color: color-mix(in srgb, var(--ink) 70%, #fff); opacity: 1; }
-  input.code { text-transform: uppercase; letter-spacing: .12em; font: 900 32px/1.1 var(--title); text-align: center; }
-  .codebox { font: 900 72px/1 var(--title); letter-spacing: .04em; text-align: center; padding: 6px 0; }
   .center { text-align: center; }
   ul { list-style: none; padding: 0; margin: 4px 0 0; }
   li { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 46px; padding: 5px 0; font-weight: 600; }
@@ -45,32 +43,19 @@
   li > :first-child { min-width: 0; overflow-wrap: anywhere; }
   .tags { display: flex; gap: 6px; align-items: center; justify-content: flex-end; flex: none; }
   .tag { font-size: 14px; font-weight: 700; padding: 4px 12px; border-radius: 999px; background: var(--tint); color: var(--ink); white-space: nowrap; }
-  .tag.ink { background: var(--ink); color: var(--paper); }
-  .banner { border-radius: 24px; padding: 13px 18px; margin: 14px 0; font-size: 16px; background: var(--ink); color: #fff; }
-  .banner button.text { width: auto; padding: 4px 0; margin: 0; }
 
-  /* options in the lobby */
-  .set + .set { border-top: 1.5px solid color-mix(in srgb, var(--ink) 16%, transparent); margin-top: 14px; padding-top: 14px; }
-  .set b { display: block; }
-  .opts { display: flex; gap: 8px; margin-top: 8px; }
   .opt { flex: 1; min-height: 48px; padding: 6px 10px; margin: 0; border: 0; border-radius: 999px; background: var(--tint); color: var(--ink); font-weight: 700; }
   .opt[aria-pressed=true] { background: var(--pop); color: var(--on-pop); font-weight: 800; }
 
-  /* the secret, under foil */
+  /* the card, under foil until it is turned over */
   .secret { position: relative; padding: 34px 28px 38px; text-align: center; min-height: 230px; cursor: pointer; user-select: none; -webkit-user-select: none; display: grid; align-content: center; color: var(--ink); margin: 14px 0; }
   .secret .in { position: relative; visibility: hidden; }
   .secret.on .in { visibility: visible; }
-  .secret .big { font: 900 42px/1.05 var(--title); margin: 4px 0; overflow-wrap: anywhere; }
   .secret .label { font-weight: 700; font-size: 16px; }
   .secret .cover { position: absolute; inset: 0; display: grid; place-items: center; }
   .secret .cover span { background: var(--ink); color: #fff; font-weight: 700; border-radius: 999px; padding: 10px 20px; }
   .secret.on .cover { display: none; }
 
-  .pick { display: flex; justify-content: space-between; align-items: center; text-align: left; min-height: 56px; margin-top: 8px; padding: 8px 20px; border: 0; border-radius: 999px; background: var(--tint); color: var(--ink); font-weight: 700; overflow-wrap: anywhere; }
-  .pick[aria-pressed=true] { background: var(--pop); color: var(--on-pop); }
-  .pick.off { opacity: .55; }
-  .word { font: 900 38px/1.05 var(--title); overflow-wrap: anywhere; }
-  .wordset:first-child { margin-top: 0; }
 
   a { color: inherit; text-underline-offset: 4px; }
   .footer { margin-top: 28px; display: flex; flex-wrap: wrap; justify-content: center; gap: 0 8px; font-size: 15px; }
@@ -84,7 +69,6 @@
   .carta .q.long { font-size: 27px; }
   .secret.carta { padding: 34px 30px 40px; min-height: 260px; }
   .secret.carta .q { margin-top: 10px; }
-  .carta .choice { font-weight: 700; margin: 16px 0 0; }
   .carta.turn { animation: turn .32s ease-out; }
   @keyframes turn { from { transform: perspective(900px) rotateY(88deg); } }
   @media (prefers-reduced-motion: reduce) { .carta.turn { animation: none; } }
@@ -99,13 +83,7 @@
   .roles input:checked + span { background: var(--pop); color: var(--on-pop); }
   .roles input:focus-visible + span { outline: 3px solid currentColor; outline-offset: 3px; }
   .switch { width: 68px; flex: none; }
-  summary { font-weight: 700; min-height: 44px; display: flex; align-items: center; cursor: pointer; text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 4px; list-style: none; }
-  summary::-webkit-details-marker { display: none; }
 
-  /* who this phone is playing as */
-  .mine { display: flex; flex-wrap: wrap; gap: 8px; margin: 8px 0 4px; }
-  .mine .opt { flex: 0 1 auto; width: auto; padding: 6px 18px; background: var(--paper); }
-  .mine .opt[aria-pressed=true] { background: var(--ink); color: #fff; }
 </style>
 </head>
 <body>
@@ -115,24 +93,26 @@
 <script>
 (() => {
   'use strict';
-  const POLL_MS = 1500;
   const app = document.getElementById('app');
-
-  let code = null, token = null, game = null, missing = false, offline = false;
-  let shown = false;     // the secret is uncovered right now
-  let picks = [], edit = false, busy = false, timer = null;
-  let as = null;         // who this phone is playing as, when it isn't its owner
-
-  const store = {
-    get: k => { try { return localStorage.getItem(k); } catch { return null; } },
-    set: (k, v) => { try { v == null ? localStorage.removeItem(k) : localStorage.setItem(k, v); } catch {} },
+  const KEY = 'contame:mesa';
+  const GROUPS = {
+    verso: ['Contame vos', 'Historias, papelones y recuerdos para romper el hielo.'],
+    conoces: ['¿Cuánto me conocés?', 'Quien lee pregunta sobre sí, y después cuenta la verdad.'],
+    mesa: ['Para toda la mesa', 'Contestan todos.'],
+    retos: ['Retos', 'Cosas para hacer en vez de contestar.'],
+    frente: ['Sin vueltas', 'Lo que nunca se dijeron. Aparecen cuando la charla ya arrancó.'],
+    fotos: ['Álbum de fotos', 'Tengan a mano fotos viejas, en papel o en el celu.'],
   };
-  const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-  const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
-  const list = names => names.length < 2 ? names.join('') : `${names.slice(0, -1).join(', ')} y ${names.at(-1)}`;
-  const player = id => game.players.find(p => p.id === id);
-  const nameOf = id => player(id)?.name ?? game.result?.names[id] ?? 'Alguien';
-  const isMe = id => game.me?.id === id;
+  const ROLES = { padres: 'Mamá o papá', hijos: 'Hijo o hija', otro: 'Otro familiar' };
+
+  // The whole game lives on this phone, so closing the page doesn't lose it.
+  // play: null, or the card on the table { card, reader, asked, closing }
+  let s = { players: [], groups: Object.keys(GROUPS).filter(k => k !== 'fotos'), used: [], number: 0, play: null };
+  try { s = { ...s, ...JSON.parse(localStorage.getItem(KEY)) }; } catch {}
+  const save = () => { try { localStorage.setItem(KEY, JSON.stringify(s)); } catch {} };
+
+  let decks = null, shown = false, busy = false;
+  const esc = x => String(x ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
   function toast(msg) {
     const t = document.getElementById('toast');
@@ -140,421 +120,154 @@
     clearTimeout(toast.t); toast.t = setTimeout(() => t.classList.remove('show'), 2600);
   }
 
-  // ---------- server ----------
-  async function api(method, path, body) {
+  async function api(path, body) {
     let res;
     try {
-      res = await fetch('/api/contame' + path, {
-        method, cache: 'no-store',
-        headers: { ...(body && { 'Content-Type': 'application/json' }), ...(token && { Authorization: `Bearer ${token}` }), ...(as && { 'X-Jugador': as }) },
-        body: body && JSON.stringify(body),
-      });
+      res = await fetch('/api/contame/' + path, body && { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
     } catch { throw new Error('No hay conexión, probá de nuevo'); }
     const data = await res.json().catch(() => ({}));
-    if (!res.ok) throw Object.assign(new Error(data.error || 'Error del servidor'), { status: res.status });
+    if (!res.ok) throw new Error(data.error || 'Error del servidor');
     return data;
   }
 
-  function receive(next) {
-    if (game && next.code === game.code && next.rev < game.rev) return; // an older answer arrived late
-    if (token && !next.me) { token = null; store.set(`contame:${code}`, null); toast('Ya no estás en la sala'); }
-    if (!game || next.phase !== game.phase || next.number !== game.number || next.step !== game.step) {
-      shown = false; picks = []; edit = false;
-      if (game) scrollTo(0, 0);
-    }
-    game = next;
-    picks = picks.filter(id => !game.guessers || game.guessers.includes(id));
-    if (as && game.me?.id !== as) as = null; // they were removed
+  // ---------- the game ----------
+  // The card on the table counts as read and answered only once it is done, not if it is passed.
+  function count() {
+    const { reader, asked } = s.play;
+    s.players[reader].reads += 1;
+    if (asked != null) s.players[asked].turns += 1;
+    s.number += 1;
   }
 
-  async function refresh() {
-    const asked = code, was = token, who = as;
-    // Joining takes a while on a slow network. An answer to a question asked before we
-    // had a token says we aren't in the room, so it must not count.
-    const stale = () => code !== asked || token !== was || as !== who;
-    if (!asked) return;
-    try {
-      const { view } = await api('GET', `/${asked}`);
-      if (stale()) return;
-      offline = false; receive(view);
-    } catch (e) {
-      if (stale()) return;
-      if (e.status === 404) { missing = true; game = null; } else offline = true;
-    }
-    render();
-  }
-
-  async function act(action, body = {}) {
+  async function deal({ done = false, keep = null, closing = false } = {}) {
     if (busy) return;
     busy = true;
+    const before = JSON.stringify(s);
     try {
-      const { view } = await api('POST', `/${code}/${action}`, body);
-      if (action === 'leave') { store.set(`contame:${code}`, null); token = null; return go('/contame'); }
-      receive(view); render();
-      return true;
+      if (done) count();
+      const next = await api('carta', {
+        players: s.players.map(({ role, reads, turns }) => ({ role, reads, turns })),
+        groups: s.groups, used: s.used, number: s.number, keep, closing,
+      });
+      if (next.card) {
+        s.used = [...(next.restart ? s.used.slice(-1) : s.used), next.card.id];
+        s.play = { card: next.card, reader: next.reader, asked: next.asked, closing };
+      } else s.play = null;
+      shown = false; save(); render(); scrollTo(0, 0);
     } catch (e) {
-      toast(e.message);
-      if (e.status) refresh();
+      s = JSON.parse(before); toast(e.message);
     } finally { busy = false; }
   }
 
-  // ---------- drawing ----------
-  // Polling must not wipe what someone is typing or restart the foil. While the
-  // screen stays the same, only its live() blocks are replaced, when they change.
-  let screen = null, blocks = {};
-  const live = (id, html) => { blocks[id] = html; return `<div data-live="${id}">${html}</div>`; };
-
-  function draw(id, build) {
-    const before = blocks;
-    blocks = {};
-    const html = build();
-    if (id === screen && Object.keys(before).join() === Object.keys(blocks).join()) {
-      for (const [k, v] of Object.entries(blocks)) if (v !== before[k]) app.querySelector(`[data-live="${k}"]`).innerHTML = v;
-    } else app.innerHTML = html;
-    screen = id;
-  }
-
-  const GROUPS = {
-    verso: ['Verdad o verso', 'Uno cuenta una historia. Los demás votan si pasó de verdad.'],
-    conoces: ['¿Cuánto me conocés?', 'Adivinen en voz alta qué contestaría la otra persona.'],
-    mesa: ['Toda la mesa', 'Señalar, discutir y hablar entre todos.'],
-    retos: ['Retos', 'Cosas para hacer en vez de contestar.'],
-    frente: ['Sin vueltas', 'Lo que nunca se dijeron. Aparecen cuando la charla ya arrancó.'],
-    fotos: ['Álbum de fotos', 'Tengan a mano fotos viejas, en papel o en el celu.'],
-  };
-  const ROLES = { padres: 'Mamá o papá', hijos: 'Hijo o hija', otro: 'Otro familiar' };
-
-  const footer = () => `<div class="footer"><a href="/">Todos los juegos</a>${game?.me ? `<a href="#" data-action="leave">Salir de la sala</a>` : ''}</div>`;
-
-  const place = () => game.phase !== 'carta' ? `Sala ${esc(code)}`
-    : `Sala ${esc(code)} · Carta ${game.number}${game.settings.largo ? ` de ${game.settings.largo}` : ''}`;
-  const frame = (title, inner) => `
-    <div class="top"><span>Contame Una</span>${live('top', place())}</div>
-    ${live('alert', alerts())}
-    ${live('mine', mineBar())}
-    <h1>${title}</h1>${inner}${footer()}`;
-
-  const alerts = () => (offline ? '<div class="banner">Sin conexión. Reintentando…</div>' : '')
-    + (game.notice ? `<div class="banner">${esc(game.notice)}</div>` : '')
-    + (game.hostAway ? `<div class="banner">${esc(game.hostAway)} organiza y no está en la página. <button class="text" data-action="takeover">Organizar yo</button></div>` : '');
-
-  // Everyone who plays on this phone, to switch between them.
-  function mineBar() {
-    const mine = game.me && game.phase === 'carta' ? game.players.filter(p => p.id === game.me.realId || p.owner === game.me.realId) : [];
-    return mine.length < 2 ? '' : `<div class="mine" role="group" aria-label="Quién tiene el celular">${mine.map(p =>
-      `<button class="opt" data-action="as" data-id="${p.id}" aria-pressed="${isMe(p.id)}">${esc(p.name)}${p.pending && !isMe(p.id) ? ', te toca' : ''}</button>`).join('')}</div>`;
-  }
-
-  function render() {
-    if (!code) return draw('home', homeView);
-    if (missing) return draw('missing', missingView);
-    if (!game) return draw('loading', () => '<p class="center" style="padding:60px 0">Cargando…</p>');
-    const me = game.me;
-    if (!me) return draw('join', joinView);
-    const key = [me.isHost, me.id, game.number].join();
-    if (game.phase === 'lobby') return draw('lobby' + me.isHost, lobbyView);
-    if (game.phase === 'fin') return draw('fin' + key, endView);
-    if (game.step === 'resultado') return draw('resultado' + key, resultView);
-    return draw(['carta', key, game.who, game.card.x, edit, me.own ?? '', me.answer ?? ''].join(), cardView);
-  }
-
   // ---------- screens ----------
-  const personFields = label => `
-    <label style="margin-top:0">${label}<input name="name" maxlength="20" autocomplete="off" required></label>
-    <fieldset><legend>En esta familia</legend><div class="roles">${Object.entries(ROLES).map(([k, v]) =>
-      `<label><input type="radio" name="role" value="${k}" required><span>${v}</span></label>`).join('')}</div></fieldset>`;
+  const footer = '<div class="footer"><a href="/">Todos los juegos</a></div>';
+  const render = () => { app.innerHTML = s.play ? cardView() : tableView(); };
 
-  const homeView = () => `
-    <fig-seal class="hero" a="globo" b="corazon"></fig-seal>
-    <h1>Contame Una</h1>
-    <p>Sale una carta, alguien cuenta y el resto adivina, vota o se suma.</p>
-    <form class="card" data-form="create">
-      <h2>Crear una sala</h2>
-      ${personFields('Tu nombre')}
-      <button class="cut primary">Crear sala</button>
-    </form>
-    <form class="card" data-form="code">
-      <h2>Entrar a una sala</h2>
-      <label>Código<input class="code" name="code" maxlength="4" minlength="4" autocomplete="off" autocapitalize="characters" spellcheck="false" required></label>
-      <button class="cut">Entrar</button>
-    </form>${footer()}`;
+  const missing = () => s.players.length < 2 ? (s.players.length ? 'Falta 1 jugador' : 'Faltan 2 jugadores') : '';
 
-  const missingView = () => `<h1>No encontramos la sala</h1><div class="card"><p>No hay ninguna sala con el código <b>${esc(code)}</b>. Puede estar mal escrito o haber vencido.</p><button class="cut" data-action="home">Volver al inicio</button></div>`;
-
-  const joinView = () => frame('Sumate a la sala', `
-    <form class="card" data-form="join">${personFields('Tu nombre')}<button class="cut primary">Entrar</button></form>
-    ${live('who', `<p>Ya están ${esc(list(game.players.map(p => p.name)))}.</p>`)}`);
-
-  function people(title, { scores = false, kick = false } = {}) {
-    const ps = scores ? [...game.players].sort((a, b) => b.score - a.score) : game.players;
-    const mayKick = p => kick && p.id !== game.me.realId && (game.me.isHost || p.owner === game.me.realId);
-    return `<h2>${title}</h2><ul>${ps.map(p => `<li><span>${esc(p.name)}${p.id === game.me.realId ? ' <span class="soft">(vos)</span>' : ''}${scores ? '' : `<br><span class="small soft">${ROLES[p.role]}${p.owner ? `, con el celu de ${esc(nameOf(p.owner))}` : ''}</span>`}</span>
-      <span class="tags">${p.host && !scores ? '<span class="tag">Organiza</span>' : ''}${scores ? `<span class="tag ink">${plural(p.score, 'punto', 'puntos')}</span>` : ''}
-      ${mayKick(p) ? `<button class="text in" data-action="kick" data-id="${p.id}" aria-label="Sacar a ${esc(p.name)}">Sacar</button>` : ''}</span></li>`).join('')}</ul>`;
-  }
-
-  function settingsBlock() {
-    const s = game.settings, host = game.me.isHost;
-    const groups = Object.entries(GROUPS).filter(([k]) => game.decks[k].n);
-    const long = n => n ? `${n} cartas` : 'Sin límite';
-    return `<h2>Mazos</h2><ul>${groups.map(([k, [name, help]]) => {
-      const few = game.players.length < game.decks[k].min ? ` Desde ${game.decks[k].min} jugadores.` : '';
-      return `<li><span>${name}<br><span class="small soft" style="font-weight:400">${help}${few}</span></span>${host
-        ? `<button class="opt switch" role="switch" data-action="group" data-key="${k}" aria-checked="${s.grupos[k]}" aria-pressed="${s.grupos[k]}" aria-label="${name}">${s.grupos[k] ? 'Sí' : 'No'}</button>`
-        : `<span class="tag">${s.grupos[k] ? 'Sí' : 'No'}</span>`}</li>`;
-    }).join('')}</ul>
-    <div class="set" style="margin-top:18px"><b>Duración</b>${host ? `<div class="opts" role="group" aria-label="Duración">${[10, 20, 0].map(n =>
-      `<button class="opt" data-action="long" data-value="${n}" aria-pressed="${s.largo === n}">${long(n)}</button>`).join('')}</div>` : `<span>${long(s.largo)}</span>`}</div>`;
-  }
-
-  const hostName = () => esc(game.players.find(p => p.host).name);
-
-  const lobbyView = () => frame('Sala de espera', `
-    <div class="card center"><b>Código para entrar</b><div class="codebox">${esc(code)}</div><button class="cut" data-action="share">Compartir link</button></div>
-    <div class="card">${live('players', people(`Jugadores (${game.players.length})`, { kick: true }))}
-      <details style="margin-top:10px"><summary>Sumar a alguien sin celular</summary>
-        <form data-form="local" style="padding-top:10px">${personFields('Nombre')}<p class="small soft">Va a jugar con este celular: cuando le toque, se lo pasás.</p><button class="cut">Sumar</button></form></details></div>
-    <div class="card">${live('settings', settingsBlock())}</div>
-    ${live('go', game.me.isHost ? `<button class="cut primary" data-action="start" ${game.players.length < 2 ? 'disabled' : ''}>${game.players.length < 2 ? 'Falta 1 jugador' : 'Empezar'}</button>`
-      : `<p class="center">Esperando a que ${hostName()} empiece.</p>`)}`);
-
-  // The card lies face down, under foil, until each person turns it over on their phone.
-  // The protagonist's choice in "verdad o verso" is on it too, so it is covered with it.
-  function carta() {
-    const own = game.me.own;
-    return `<div class="secret carta ${shown ? 'on' : ''}" id="secret" data-action="peek" role="button" tabindex="0" aria-pressed="${shown}">
-      <fig-foil key="secret" ${shown ? 'calm' : ''}></fig-foil>
-      <div class="in" ${shown ? '' : 'aria-hidden="true"'}><div class="label">${GROUPS[game.card.g][0]}</div>
-        <p class="q ${game.card.x.length > 85 ? 'long' : ''}">${esc(game.card.x)}</p>
-        ${own != null ? `<p class="choice">${own ? 'Elegiste la verdad: contala tal cual fue.' : 'Elegiste un verso: inventá una que parezca cierta.'}</p>` : ''}</div>
-      <div class="cover"><span>Tocá para dar vuelta la carta</span></div></div>`;
-  }
-  const question = () => `<div class="card carta"><span class="tag">${GROUPS[game.card.g][0]}</span><p class="q ${game.card.x.length > 85 ? 'long' : ''}">${esc(game.card.x)}</p></div>`;
-
-  // Who does what with this card: [title, one line of instructions]
-  function brief() {
-    const { t, duo } = game.card, mine = isMe(game.who), who = esc(nameOf(game.who)), asks = isMe(game.asker), asker = esc(nameOf(game.asker));
-    const reads = asks ? 'Leele la carta en voz alta.' : `${asker} lee la carta en voz alta.`;
-    if (t === 'verso') return [mine ? 'Contás vos' : `Cuenta ${who}`, asks ? `Leésela a ${who} en voz alta.` : reads];
-    if (t === 'adivinen') return [mine ? '¿Cuánto te conocen?' : `¿Cuánto conocés a ${who}?`,
-      `${mine ? 'Leé la carta en voz alta.' : `${who} lee la carta en voz alta.`} ${duo ? (asks ? 'Decí en voz alta qué creés.' : `${asker} dice en voz alta qué cree.`) : mine ? 'Los demás dicen en voz alta qué creen.' : 'Cada uno dice en voz alta qué cree.'}`];
-    if (t === 'senalen') return ['Señalen todos', `${mine ? 'Leé' : `Lee ${who}`}, ${mine ? 'contá' : 'cuenta'} hasta tres y todos señalan a la vez. Nadie explica antes y nadie se defiende.`];
-    if (t === 'mesa') return ['Habla toda la mesa', `${mine ? 'Leé la carta en voz alta y arrancá.' : `${who} lee la carta en voz alta y arranca.`}`];
-    if (t === 'reto') return [mine ? 'Un reto para vos' : `Un reto para ${who}`, mine ? `Hacelo con ${asker}. Es un punto para cada uno.` : `${asks ? 'Lo hacen juntos.' : `Lo hace con ${asker}.`} Es un punto para cada uno.`];
-    return [mine ? 'Contestás vos' : `Contesta ${who}`, `${asks ? `Preguntáselo a ${who}.` : `Pregunta ${asker}.`} ${game.card.g === 'fotos' ? 'Quien escucha repregunta una vez.' : 'Si da para más, quédense ahí.'}`];
-  }
-
-  const two = (action, labels, value) => `<div class="card" style="padding-top:14px">${[true, false].map((v, i) =>
-    `<button class="pick" style="justify-content:center" data-action="${action}" data-value="${v}" aria-pressed="${value === v}">${labels[i]}</button>`).join('')}</div>`;
-
-  const change = label => `<button class="text" data-action="edit">${label}</button>`;
-
-  function myPart() {
-    const { t } = game.card, me = game.me, mine = isMe(game.who), who = esc(nameOf(game.who));
-    if (t === 'verso') {
-      if (mine) {
-        if (me.own == null || edit) return `<h2 style="margin-top:22px">¿Qué vas a contar?</h2><p>Elegí sin que te vean la pantalla.</p>${two('own', ['La verdad', 'Un verso inventado'], me.own)}`;
-        const started = live('voted', game.voters.some(id => !player(id)?.pending) ? '' : change('Cambiar lo que elegí'));
-        return `<p class="center">Tu elección quedó en la carta. Contá la historia.</p>${started}`;
-      }
-      if (!game.voters.includes(me.id)) return '<p>Entrás en la próxima carta.</p>';
-      if (me.answer != null && !edit) return `<div class="card"><p style="margin-top:0">Para vos es <b>${me.answer ? 'verdad' : 'verso'}</b>.</p>${change('Cambiar mi voto')}</div>`;
-      return live('ballot', player(game.who)?.pending ? `<p class="center">${who} está eligiendo si cuenta la verdad o inventa.</p>`
-        : `<h2 style="margin-top:22px">¿Le creés?</h2><p>Escuchá la historia antes de votar.</p>${two('answer', ['Es verdad', 'Es verso'], me.answer)}`);
-    }
-    if (t === 'adivinen') {
-      if (!mine) return '';
-      return live('guess', `<h2 style="margin-top:22px">¿Quién le pegó?</h2><p>Cuando todos hayan dicho lo suyo, contá la verdad y marcá a quienes acertaron.</p>
-        <div class="card" style="padding-top:14px">${game.guessers.map(id => `<button class="pick" data-action="pick" data-id="${id}" aria-pressed="${picks.includes(id)}">${esc(nameOf(id))}</button>`).join('')}
-        <button class="cut primary" data-action="mark">${picks.length ? 'Dar los puntos' : 'Nadie le pegó'}</button></div>`);
-    }
-    if (t === 'senalen') {
-      if (!game.voters.includes(me.id)) return '<p>Entrás en la próxima carta.</p>';
-      return live('point', `<div class="card" style="padding-top:14px">${game.players.map(p => `<button class="pick" data-action="answer" data-value="${p.id}" aria-pressed="${me.answer === p.id}">${esc(p.name)}</button>`).join('')}</div>`);
-    }
-    const runs = mine || isMe(game.asker) || me.isHost;
-    return runs ? `<button class="cut primary" data-action="next">${t === 'reto' ? 'Reto cumplido' : lastCard() ? 'Listo, terminar' : 'Listo, otra carta'}</button>` : '';
-  }
-  const lastCard = () => game.settings.largo && game.number >= game.settings.largo;
-
-  function waiting() {
-    const left = game.players.filter(p => p.pending), me = game.me;
-    let out = '';
-    if (left.length) out += `<p class="center">${left.length === 1 && isMe(left[0].id) ? 'Solo faltás vos.' : `Falta${left.length > 1 ? 'n' : ''} ${esc(list(left.map(p => isMe(p.id) ? 'vos' : p.name)))}.`}</p>`;
-    if (isMe(game.who) || isMe(game.asker) || me.isHost) out += '<button class="text" data-action="pass">Pasar esta carta</button>';
-    if (me.isHost) {
-      if (game.step === 'jugar' && left.length && left.length < game.voters.length && !player(game.who)?.pending) out += '<button class="text" data-action="force">Seguir sin esperar a los que faltan</button>';
-      out += '<button class="text" data-action="end">Terminar la partida</button>';
-    }
-    return out;
+  function tableView() {
+    const groups = Object.entries(GROUPS).filter(([k]) => !decks || decks[k].n);
+    return `
+      <fig-seal class="hero" a="globo" b="corazon"></fig-seal>
+      <h1>Contame Una</h1>
+      <p>Un solo celular para toda la mesa. Cada carta dice quién la lee y a quién le pregunta.</p>
+      <div class="card"><h2>¿Quiénes juegan?</h2>
+        ${s.players.length ? `<ul>${s.players.map((p, i) => `<li><span>${esc(p.name)}<br><span class="small soft">${ROLES[p.role]}</span></span>
+          <button class="text in" data-action="remove" data-i="${i}" aria-label="Sacar a ${esc(p.name)}">Sacar</button></li>`).join('')}</ul>` : ''}
+        <form id="add" style="margin-top:14px">
+          <label style="margin-top:0">Nombre<input name="name" maxlength="20" autocomplete="off" required></label>
+          <fieldset><legend>En esta familia</legend><div class="roles">${Object.entries(ROLES).map(([k, v]) =>
+            `<label><input type="radio" name="role" value="${k}" required><span>${v}</span></label>`).join('')}</div></fieldset>
+          <button class="cut">Sumar</button></form></div>
+      <button class="cut primary" data-action="start" ${missing() ? 'disabled' : ''}>${missing() || 'Empezar'}</button>
+      <div class="card" style="margin-top:26px"><h2>Mazos</h2><ul>${groups.map(([k, [name, help]]) => {
+        const on = s.groups.includes(k), few = decks && s.players.length < decks[k].min ? ` Desde ${decks[k].min} jugadores.` : '';
+        return `<li><span>${name}<br><span class="small soft" style="font-weight:400">${help}${few}</span></span>
+          <button class="opt switch" role="switch" data-action="group" data-key="${k}" aria-checked="${on}" aria-pressed="${on}" aria-label="${name}">${on ? 'Sí' : 'No'}</button></li>`;
+      }).join('')}</ul></div>${footer}`;
   }
 
   function cardView() {
-    const [title, line] = brief();
-    return frame(title, `${carta()}<p class="center">${line}</p>${myPart()}${live('wait', waiting())}`);
-  }
-
-  function resultView() {
-    const r = game.result, { t } = game.card, who = esc(nameOf(game.who)), mine = isMe(game.who);
-    const names = ids => esc(list(ids.map(nameOf))), won = r.points[game.who];
-    let title, inner;
-    if (t === 'verso') {
-      const fooled = Object.keys(game.answers).filter(id => !r.right.includes(id));
-      title = fooled.length ? (r.right.length ? 'Mesa dividida' : 'Nadie la vio venir') : 'No engañó a nadie';
-      if (mine && !fooled.length) title = 'No engañaste a nadie';
-      inner = `<div class="card center"><fig-seal style="width:62%;margin:0 auto 10px" a="${game.own ? 'verdad' : 'verso'}" b="globo"></fig-seal>
-        <p><b>${game.own ? 'Pasó de verdad.' : `Era un verso. ${mine ? 'Ahora contá la verdadera.' : `Ahora ${who} cuenta la verdadera.`}`}</b></p>
-        ${r.right.length ? `<p>Se dieron cuenta: ${names(r.right)}. 1 punto${r.right.length > 1 ? ' para cada uno' : ''}.</p>` : ''}
-        ${fooled.length ? `<p>Cayeron: ${names(fooled)}. ${plural(won, 'punto', 'puntos')} para ${mine ? 'vos' : who}.</p>` : ''}</div>`;
-    } else if (t === 'adivinen') {
-      title = r.right.length ? (mine ? 'Te conocen bien' : `Conocen bien a ${who}`) : 'Nadie le pegó';
-      inner = `${question()}<div class="card">${r.right.length ? `<p>${r.right.length > 1 ? 'Acertaron' : 'Acertó'} ${names(r.right)}. 1 punto${r.right.length > 1 ? ' para cada uno' : ''}.</p>` : `<p>${mine ? 'Contales la verdadera' : `Que ${who} cuente la verdadera`}.</p>`}
-        ${won ? `<p class="small soft">${mine ? 'Sumás' : `${who} suma`} 1 punto porque alguien acertó.</p>` : ''}</div>`;
-    } else {
-      const ranked = Object.keys(r.counts).sort((a, b) => r.counts[b] - r.counts[a]);
-      title = r.top.length === 1 ? (isMe(r.top[0]) ? 'Te señalaron' : `Señalaron a ${names(r.top)}`) : 'Hubo empate';
-      inner = `${question()}<div class="card"><ul>${ranked.map(id => `<li><span>${esc(nameOf(id))}<br><span class="small soft">Lo ${r.counts[id] === 1 ? 'dice' : 'dicen'} ${names(Object.keys(game.answers).filter(v => game.answers[v] === id))}</span></span><span class="tag ${r.top.includes(id) ? 'ink' : ''}">${plural(r.counts[id], 'voto', 'votos')}</span></li>`).join('')}</ul>
-        <p class="small soft">1 punto para quienes señalaron a ${r.top.length > 1 ? 'los más votados' : names(r.top)}.</p></div>`;
-    }
-    return frame(title, `${inner}
-      <button class="cut primary" data-action="next">${lastCard() ? 'Ver cómo terminó' : 'Otra carta'}</button>
-      <div class="card">${live('players', people('Puntos', { scores: true }))}</div>
-      ${live('wait', game.me.isHost ? '<button class="text" data-action="end">Terminar la partida</button>' : '')}`);
-  }
-
-  function endView() {
-    const best = Math.max(...game.players.map(p => p.score)), top = game.players.filter(p => p.score === best).map(p => p.name);
-    return frame('Hasta acá llegamos', `
-      ${best ? `<p>${top.length > 1 ? 'Empataron' : 'Ganó'} <b>${esc(list(top))}</b> con ${plural(best, 'punto', 'puntos')}.</p>` : ''}
-      <div class="card">${live('players', people('Puntos', { scores: true }))}</div>
-      ${game.log.length ? `<div class="card"><h2>Lo que se contó hoy</h2><ul>${game.log.map(c => `<li><span>${esc(c.x)}<br><span class="small soft">${esc(c.who)}${c.extra ? `: ${esc(c.extra)}` : ''}</span></span></li>`).join('')}</ul></div>` : ''}
-      ${live('go', game.me.isHost ? '<button class="cut primary" data-action="start">Jugar otra</button><button class="text" data-action="lobby">Volver a la sala y cambiar los mazos</button>'
-        : `<p class="center">Si ${hostName()} quiere, juegan otra.</p>`)}`);
+    const { card, closing } = s.play, reader = esc(s.players[s.play.reader].name);
+    const all = s.play.asked == null, asked = all ? 'toda la mesa' : esc(s.players[s.play.asked].name);
+    const hint = {
+      adivinen: `Después, ${reader} cuenta la verdad.`,
+      senalen: 'A la cuenta de tres, todos señalan a la vez.',
+      reto: closing ? '' : `Lo hace ${asked}, con ${reader}.`,
+    }[card.t] || (card.g === 'fotos' ? 'Quien escucha repregunta una vez.' : '');
+    return `
+      <div class="top"><span>Contame Una</span>${closing ? '<span>Última carta</span>' : '<button class="text in" data-action="finish">Terminar</button>'}</div>
+      <h1>${reader} ${card.t === 'reto' ? 'le lee un reto a' : all ? 'le lee a' : 'le pregunta a'} ${asked}</h1>
+      <div class="secret carta ${shown ? 'on' : ''}" id="card" data-action="turn" role="button" tabindex="0" aria-pressed="${shown}">
+        <fig-foil key="card" ${shown ? 'calm' : ''}></fig-foil>
+        <div class="in" ${shown ? '' : 'aria-hidden="true"'}><div class="label">${GROUPS[card.g][0]}</div>
+          <p class="q ${card.x.length > 85 ? 'long' : ''}">${esc(card.x)}</p></div>
+        <div class="cover"><span>${reader}, dala vuelta</span></div></div>
+      ${hint ? `<p class="center">${hint}</p>` : ''}
+      ${closing ? '<button class="cut primary" data-action="home">Terminar</button><button class="cut" data-action="pass">Pasar</button><button class="text" data-action="next">Seguir jugando</button>'
+        : '<button class="cut primary" data-action="next">Siguiente carta</button><button class="cut" data-action="pass">Pasar</button>'}
+      ${footer}`;
   }
 
   // ---------- input ----------
-  function setShown(on) {
-    shown = on;
-    const s = document.getElementById('secret');
-    if (!s) return;
-    if (s.classList.contains('on') !== on) { s.classList.remove('turn'); void s.offsetWidth; s.classList.add('turn'); }
-    s.classList.toggle('on', on);
-    s.setAttribute('aria-pressed', on);
-    s.querySelector('.in').toggleAttribute('aria-hidden', !on);
-    s.querySelector('fig-foil').toggleAttribute('calm', on);
-  }
-
-  async function share() {
-    const url = `${location.origin}/contame/${code}`;
-    if (navigator.share) {
-      try { return await navigator.share({ text: `Sumate a Contame Una, sala ${code}`, url }); }
-      catch (e) { if (e.name === 'AbortError') return; }
-    }
-    try { await navigator.clipboard.writeText(url); toast('Link copiado'); } catch { prompt('Copiá este link:', url); }
-  }
-
-  const onCard = (action, body) => act(action, { ...body, number: game.number });
-  async function say(action, value) {
-    if (action === 'own') setShown(false); // the choice is about to be on the card
-    if (await onCard(action, { value })) { edit = false; render(); }
-  }
-
+  const home = () => { s.play = null; save(); render(); scrollTo(0, 0); };
   const actions = {
-    home: () => go('/contame'),
-    share,
-    group: el => act('settings', { grupo: el.dataset.key, on: el.getAttribute('aria-pressed') !== 'true' }),
-    long: el => act('settings', { largo: +el.dataset.value }),
-    start: () => act('start'),
-    takeover: () => act('takeover'),
-    peek: () => setShown(!shown),
-    edit: () => { edit = true; shown = false; render(); },
-    as: el => {
-      as = el.dataset.id === game.me.realId ? null : el.dataset.id;
-      shown = false; picks = []; edit = false; refresh();
+    remove: el => { s.players.splice(+el.dataset.i, 1); save(); redraw(); },
+    group: el => {
+      const k = el.dataset.key;
+      s.groups = s.groups.includes(k) ? s.groups.filter(x => x !== k) : [...s.groups, k];
+      save(); redraw();
+      app.querySelector(`[data-key="${k}"]`).focus({ preventScroll: true });
     },
-    own: el => say('own', el.dataset.value === 'true'),
-    answer: el => say('answer', game.card.t === 'verso' ? el.dataset.value === 'true' : el.dataset.value),
-    pick: el => {
-      const id = el.dataset.id;
-      picks = picks.includes(id) ? picks.filter(x => x !== id) : [...picks, id];
-      render();
-      app.querySelector(`.pick[data-id="${id}"]`).focus({ preventScroll: true });
+    start: () => {
+      s.number = 0;
+      for (const p of s.players) p.reads = p.turns = 0;
+      deal();
     },
-    mark: () => onCard('mark', { right: picks }),
-    next: () => onCard('next'),
-    pass: () => onCard('pass'),
-    force: () => { if (confirm('¿Seguir sin esperar a los que faltan?')) onCard('force'); },
-    end: () => { if (confirm('¿Terminar la partida acá?')) act('end'); },
-    lobby: () => act('lobby'),
-    kick: el => { if (confirm(`¿Sacar a ${nameOf(el.dataset.id)} de la sala?`)) act('kick', { playerId: el.dataset.id }); },
-    leave: () => { if (confirm('¿Salir de la sala? Perdés tus puntos.')) act('leave'); },
+    turn: () => {
+      shown = !shown;
+      const c = document.getElementById('card');
+      c.classList.remove('turn'); void c.offsetWidth; c.classList.add('turn');
+      c.classList.toggle('on', shown);
+      c.setAttribute('aria-pressed', shown);
+      c.querySelector('.in').toggleAttribute('aria-hidden', !shown);
+      c.querySelector('fig-foil').toggleAttribute('calm', shown);
+    },
+    next: () => deal({ done: true }),
+    // Another card, at no cost, for the same reader.
+    pass: () => (s.play.closing ? home() : deal({ keep: s.play.reader })),
+    finish: () => deal({ closing: true }),
+    home,
   };
   document.addEventListener('click', e => {
     const el = e.target.closest('[data-action]');
-    if (!el || el.disabled) return;
-    e.preventDefault();
-    actions[el.dataset.action](el);
+    if (el && !el.disabled) actions[el.dataset.action](el);
   });
   document.addEventListener('keydown', e => {
-    if (e.target.id === 'secret' && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); actions.peek(); }
+    if (e.target.id === 'card' && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); actions.turn(); }
   });
 
-  const forms = {
-    code: f => go(`/contame/${f.code.value.trim().toUpperCase()}`),
-    async local(f, form) {
-      if (!await act('addlocal', { name: f.name.value, role: form.elements.role.value })) return;
-      form.reset(); form.parentElement.open = false;
-    },
-    async create(f, form) { await enter('', f.name.value, form.elements.role.value); },
-    async join(f, form) { await enter(`/${code}/join`, f.name.value, form.elements.role.value); },
-  };
-  // Sent with every attempt to join from this page: if the answer got lost, trying
-  // again gets the same seat back instead of "that name is taken".
-  const joinKey = Array.from(crypto.getRandomValues(new Uint8Array(16)), b => b.toString(16).padStart(2, '0')).join('');
-
-  async function enter(path, name, role) {
-    if (busy) return;
-    busy = true;
-    try {
-      const r = await api('POST', path, { name, role, key: joinKey });
-      token = r.token; code = r.view.code;
-      store.set(`contame:${code}`, token); store.set('contame:name', name.trim()); store.set('contame:role', role);
-      if (!path) history.pushState(null, '', `/contame/${code}`);
-      missing = false; receive(r.view); render(); poll();
-    } catch (e) { toast(e.message); }
-    finally { busy = false; }
+  // Redraws the first screen without losing a name half typed.
+  function redraw() {
+    const f = document.getElementById('add').elements, name = f.name.value, role = f.role.value;
+    render();
+    const g = document.getElementById('add').elements;
+    g.name.value = name; g.role.value = role;
   }
+
   document.addEventListener('submit', e => {
     e.preventDefault();
-    const f = e.target;
-    forms[f.dataset.form]({ ...Object.fromEntries([...f.elements].filter(x => x.name).map(x => [x.name, x])) }, f);
+    const f = e.target.elements, name = f.name.value.replace(/\s+/g, ' ').trim();
+    if (!name) return toast('Escribí el nombre');
+    if (s.players.some(p => p.name.toLocaleLowerCase('es') === name.toLocaleLowerCase('es'))) return toast('Ya hay alguien con ese nombre, agregá una inicial');
+    if (s.players.length >= 20) return toast('La mesa está llena');
+    s.players.push({ name, role: f.role.value, reads: 0, turns: 0 });
+    save(); render();
+    document.getElementById('add').elements.name.focus();
   });
 
-  // Leaving the page covers the word, so it isn't on show when the phone wakes up.
-  document.addEventListener('visibilitychange', () => { if (document.hidden) setShown(false); else refresh(); });
-
-  // ---------- boot ----------
-  function poll() { clearInterval(timer); timer = setInterval(() => { if (!document.hidden) refresh(); }, POLL_MS); }
-  function go(path) { history.pushState(null, '', path); boot(); }
-  function boot() {
-    clearInterval(timer);
-    const m = location.pathname.match(/^\/contame\/([A-Za-z]{4})\/?$/);
-    code = m ? m[1].toUpperCase() : null;
-    token = code && store.get(`contame:${code}`);
-    as = null; game = null; missing = offline = shown = false; screen = null;
-    render();
-    prefill();
-    if (code) { refresh().then(prefill); poll(); }
-  }
-  function prefill() {
-    const i = app.querySelector('[data-form="create"] input, [data-form="join"] input');
-    if (!i || i.value) return;
-    i.value = store.get('contame:name') || '';
-    const r = i.form.querySelector(`[value="${store.get('contame:role')}"]`);
-    if (r) r.checked = true;
-  }
-  addEventListener('popstate', boot);
-  boot();
+  render();
+  api('mazos').then(d => { decks = d; if (!s.play) redraw(); }).catch(() => {});
 })();
 </script>
 </body>

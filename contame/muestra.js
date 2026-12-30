@@ -10,7 +10,7 @@ module.exports = [
   { id: 'v4', g: 'verso', t: 'verso', s: 'Muestra', adulto: true, x: '¿Qué hiciste el día que terminaste la escuela?' },
   { id: 'c1', g: 'conoces', t: 'adivinen', s: 'Muestra', x: '¿Qué pido siempre en una heladería?' },
   { id: 'c2', g: 'conoces', t: 'adivinen', s: 'Muestra', x: '¿Qué ruido no soporto?' },
-  { id: 'c3', g: 'conoces', t: 'adivinen', s: 'Muestra', duo: true, x: '¿Qué te pediría prestado para siempre?' },
+  { id: 'c3', g: 'conoces', t: 'adivinen', s: 'Muestra', x: '¿Qué te pediría prestado para siempre?' },
   { id: 'm1', g: 'mesa', t: 'senalen', s: 'Muestra', x: 'Señalen a quien se comería la última empanada sin preguntar.' },
   { id: 'm2', g: 'mesa', t: 'mesa', s: 'Muestra', x: '¿Qué frase se repite siempre en esta casa?' },
   { id: 'm3', g: 'mesa', t: 'mesa', s: 'Muestra', cierre: true, x: 'Para cerrar: cada uno elija su momento preferido de hoy.' },
