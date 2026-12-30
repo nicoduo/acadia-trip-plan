@@ -489,7 +489,7 @@
         <h3>Cómo se juega</h3>
         <p class="small">En cada ronda uno es el <b>host</b>: elige una palabra rara y la lee en voz alta. Los demás escriben en su celular una definición inventada que suene de diccionario.</p>
         <p class="small">El host lee todas las definiciones mezcladas con la verdadera. Cada uno vota la que cree real.</p>
-        <p class="small"><b>Puntos:</b> 1 por cada voto que recibe tu definición, y 1 si acertás la verdadera. El host no suma en su ronda.</p>
+        <p class="small"><b>Puntos:</b> 1 por cada voto que recibe tu definición, y 1 si acertás la verdadera. El host suma 3 solo si nadie acierta la verdadera.</p>
       </div>`;
   }
 
@@ -804,7 +804,7 @@
             <summary>Cómo se juega</summary>
             <p class="small">En cada ronda uno es el <b>host</b>: elige una palabra rara y la lee en voz alta. Los demás escriben una definición inventada que suene de diccionario.</p>
             <p class="small">El host lee todas las definiciones mezcladas con la verdadera. Cada uno vota la que cree real.</p>
-            <p class="small"><b>Puntos:</b> 1 por cada voto que recibe tu definición, y 1 si acertás la verdadera. El host no suma en su ronda.</p>
+            <p class="small"><b>Puntos:</b> 1 por cada voto que recibe tu definición, y 1 si acertás la verdadera. El host suma 3 solo si nadie acierta la verdadera.</p>
             <p class="small">Si cerrás la ventana, no pasa nada: al volver a abrir el link seguís en tu lugar.</p>
           </details>
         </div>`;
@@ -928,7 +928,7 @@
           ${r.options.map((o, i) => {
             const names = pills(o.voters);
             const who = o.isReal
-              ? `<div class="line">${o.voters.length ? `<b>Acertaron:</b> ${names} <span class="pts">+1 cada uno</span>` : 'Nadie la acertó.'}</div>`
+              ? `<div class="line">${o.voters.length ? `<b>Acertaron:</b> ${names} <span class="pts">+1 cada uno</span>` : `Nadie la acertó.${r.hostBonus ? ` <span class="pts">+${r.hostBonus} para ${esc(r.hostName)}</span>` : ''}`}</div>`
               : `<div class="line">${o.voters.length ? `<b>Le creyeron:</b> ${names} <span class="pts">+${o.voters.length} para ${esc(o.authorName)}</span>` : 'Nadie le creyó.'}</div>`;
             const head = o.isReal ? '<span class="badge">Verdadera</span>' : pill(o.authorName) + (o.mine ? ' <span class="muted small">(vos)</span>' : '');
             return `

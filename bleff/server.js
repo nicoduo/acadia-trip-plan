@@ -27,6 +27,7 @@ const MAX_NAME = 20;
 const MAX_TEXT = 240;
 const CANDIDATES = 3;
 const TOMATOES_PER_GAME = 3;
+const HOST_BONUS = 3; // puntos para el host si nadie acierta la definición verdadera
 const EMOJIS = ['🦊','🐻','🐼','🐨','🐯','🦁','🐮','🐷','🐸','🐵','🐔','🐧','🦉','🦄','🐝','🐙','🦀','🐬','🦋','🐢','🦜','🦖','🐳','🐶','🐱','🐭','🦓','🦒','🐘','🦩','🌵','🌻','🍄','🍕','🍩','🍦','🥑','🍓','🍉','🌮','🍋','🥐','⚽','🎸','🎲','🎯','🚀','🌈','⭐','🔥','💎','🎩','👑','🧉','🎃','🎁','🪐','🏆','🎺','🛸'];
 
 // ---------------------------------------------------------------------------
@@ -190,6 +191,11 @@ function scoreRound(room) {
       else delta[o.authorId] = (delta[o.authorId] || 0) + 1;           // engañó a alguien
     }
   }
+  // Nadie acertó la verdadera (y hubo votos): el host engañó a toda la mesa.
+  const real = r.options.find((o) => o.authorId === null);
+  const totalVotes = r.options.reduce((n, o) => n + o.votes.length, 0);
+  r.hostBonus = real && real.votes.length === 0 && totalVotes > 0 ? HOST_BONUS : 0;
+  if (r.hostBonus) delta[r.hostId] = (delta[r.hostId] || 0) + r.hostBonus;
   for (const p of room.players) p.score += delta[p.id] || 0;
   r.scoring = delta;
   room.history.push({
@@ -483,6 +489,7 @@ function viewFor(room, me) {
         points: o.authorId === null ? o.votes.length : o.votes.length,
       }));
       rv.delta = r.scoring;
+      rv.hostBonus = r.hostBonus || 0;
       rv.myVote = r.votes[me.id] || null;
     }
     view.round = rv;
