@@ -1,7 +1,7 @@
 'use strict';
 
 // Minimal zero-dependency server: games home at /, La Palabra Asesina at /game,
-// El Impostor at /impostor, the Acadia trip plan at /acadia.
+// El Impostor at /impostor, Contame Una at /contame, the Acadia trip plan at /acadia.
 // Railway (and most PaaS) inject PORT; default to 3000 for local runs.
 
 const http = require('http');
@@ -12,6 +12,7 @@ const zlib = require('zlib');
 const PORT = process.env.PORT || 3000;
 const game = require('./game/game.js');
 const impostor = require('./impostor/impostor.js');
+const contame = require('./contame/contame.js');
 // Static pages, read once at boot and pre-gzipped.
 function page(file) {
   const html = fs.readFileSync(path.join(__dirname, file));
@@ -41,6 +42,8 @@ const server = http.createServer(async (req, res) => {
   if (await game.handle(req, res)) return;
   // El Impostor: /impostor (page) and /api/impostor (JSON API).
   if (await impostor.handle(req, res)) return;
+  // Contame Una: /contame (page) and /api/contame (JSON API).
+  if (await contame.handle(req, res)) return;
 
   if (req.method !== 'GET' && req.method !== 'HEAD') {
     res.writeHead(405, { Allow: 'GET, HEAD' });

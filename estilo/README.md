@@ -18,6 +18,7 @@ Set `data-palette` on `<html>`, or on a single card.
 | `kiosco` | Bleff |
 | `pileta` | Zona de Salto |
 | `truco` | El Impostor |
+| `patio` | Contame Una |
 | `billete` (default) | Pásame el Mate, Juegos Nico home |
 
 Colors come in pairs: `--on` on `--field`, `--ink` on `--paper` and `--tint`, `--on-pop` on `--pop`.

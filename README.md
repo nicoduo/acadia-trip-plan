@@ -1,11 +1,13 @@
 # Juegos Nico
 
-One zero-dependency Node server, three things:
+One zero-dependency Node server:
 
 | Path | What |
 |---|---|
 | `/` | **Juegos Nico** — a phone-friendly home linking every game (`home/index.html`) |
 | `/game` | **La Palabra Asesina** (see below) |
+| `/impostor` | **El Impostor** (see below) |
+| `/contame` | **Contame Una** (see below) |
 | `/acadia` | The original Acadia trip plan, 8–11 October 2026 (`index.html`) |
 
 Bleff, the other game linked from the home, lives on its own Railway service built from the
@@ -81,6 +83,37 @@ loud.
 `impostor/impostor.js` is the rules and the JSON API (`/api/impostor`), `impostor/words.js` the
 built-in words by category, `impostor/index.html` the client (polls every 1.5 s). State is mirrored
 to `$DATA_DIR/impostor.json`; rooms expire after 7 days. `npm test` runs the rules' tests.
+
+## Contame Una (party game) — `/contame`
+
+Question cards for a family, inspired by the *Che, Contame* Familia decks. The turn goes around; the
+card decides what happens:
+
+- **Verdad o verso:** you secretly pick the truth or a made-up story and tell it; the others vote.
+  1 point for each one who gets it right, and 1 to you per person fooled.
+- **¿Cuánto me conocés?:** you write the real answer, the others what they think it is, and you mark
+  who got it. 1 point to each of them, and 1 to you if anyone did.
+- **Toda la mesa** (3 or more players): point at someone all at once, 1 point for agreeing with the
+  table; or just talk.
+- **Retos:** do it with the person the card names, 1 point each.
+- **Sin vueltas** and **Álbum de fotos:** just talk, no points. The first only shows up once the game
+  is halfway (or after 6 cards without a limit).
+
+Any card can be passed at no cost. Everyone says whether they are a parent, a child or another
+relative, so "you" and "me" on the cards fit whoever asks and answers. Someone without a phone can
+play on another player's phone.
+
+**The deck.** The published cards are a paid product and this repository is public, so their text is
+not here: without a private deck the game uses the short sample in `contame/muestra.js`. The server
+takes a full deck from `CONTAME_CARTAS` (the JSON, gzipped, in base64) or from
+`$DATA_DIR/contame-cartas.json`. Each card has `id`, `x` (text), `s` (deck name), `g` (`verso`,
+`conoces`, `mesa`, `retos`, `frente`, `fotos`) and `t` (`verso`, `adivinen`, `senalen`, `mesa`, `reto`,
+`contar`); optionally `rel` (`sube`: a parent answers a child, `baja`: the reverse, `gen`: either),
+`adulto` (not for children), `duo` (only one person guesses), `orden` (read in order) and `cierre`
+(only as the last card).
+
+`contame/contame.js` is the rules and the JSON API (`/api/contame`), `contame/index.html` the client.
+State is mirrored to `$DATA_DIR/contame.json`; rooms expire after 7 days.
 
 ## Running it
 
