@@ -208,24 +208,42 @@ function scoreRound(room) {
   room.phase = 'results';
 }
 
-// Juez automático: cada definición enviada se evalúa en segundo plano; al revelar se espera lo que falte.
+// Juez automático: cada definición enviada se pule (ortografía, puntuación) y se evalúa en segundo
+// plano. Antes de pasar a leer, y al revelar, se espera lo que falte (con un tope de tiempo).
 const judging = new Map(); // `${code}:${ronda}:${pid}` → promesa
 function startJudging(room, pid) {
   const r = room.round, text = r.submissions[pid];
   if (!judge.enabled() || !text) return;
   const key = `${room.code}:${r.number}:${pid}`;
   r.verdicts = r.verdicts || {};
-  const p = judge.judge(r.word, r.definition, text)
-    .then((ok) => { if (room.round === r && r.submissions[pid] === text) r.verdicts[pid] = { text, ok }; })
+  const p = judge.review(r.word, r.definition, text)
+    .then((v) => {
+      if (!v || room.round !== r || r.submissions[pid] !== text) return; // la cambió mientras tanto
+      const fixed = cleanText(v.text) || text;
+      if (fixed !== text) { r.submissions[pid] = fixed; r.originals = r.originals || {}; r.originals[pid] = text; }
+      r.verdicts[pid] = { text: fixed, ok: v.ok };
+      touch(room); broadcast(room);
+    })
     .catch((e) => console.error(`juez (${room.code}, ${r.word}):`, e.message))
     .finally(() => { if (judging.get(key) === p) judging.delete(key); scheduleSave(); });
   judging.set(key, p);
 }
-async function settleJudgments(room) {
+function pendingJudgments(room) {
   const r = room.round;
-  const pending = r.participants.map((pid) => judging.get(`${room.code}:${r.number}:${pid}`)).filter(Boolean);
+  return r.participants.map((pid) => judging.get(`${room.code}:${r.number}:${pid}`)).filter(Boolean);
+}
+async function settleJudgments(room) {
+  const pending = pendingJudgments(room);
   if (!pending.length) return;
   await Promise.race([Promise.all(pending), new Promise((ok) => setTimeout(ok, JUDGE_WAIT_MS))]);
+}
+// Ya escribieron todos: se pasa a leer en cuanto el juez termine de pulir (o venza el tope).
+function advanceWhenReviewed(room) {
+  const r = room.round;
+  if (!pendingJudgments(room).length) { buildOptions(room); return; }
+  settleJudgments(room).then(() => {
+    if (room.round === r && room.phase === 'writing') { buildOptions(room); touch(room); scheduleSave(); broadcast(room); }
+  });
 }
 function isCorrect(r, o) {
   const v = o.authorId !== null && r.verdicts && r.verdicts[o.authorId];
@@ -249,7 +267,7 @@ function maybeAutoAdvance(room) {
   if (!r) return;
   if (room.phase === 'writing') {
     const pending = r.participants.filter((pid) => !r.submissions[pid]);
-    if (pending.length === 0 && r.participants.length > 0) buildOptions(room);
+    if (pending.length === 0 && r.participants.length > 0) advanceWhenReviewed(room);
   } else if (room.phase === 'voting') {
     const pending = r.participants.filter((pid) => !r.votes[pid]);
     if (pending.length === 0 && r.participants.length > 0) room.phase = 'voted';
@@ -401,6 +419,7 @@ async function applyAction(room, player, body) {
     case 'closeWriting': {
       needHostOrAdmin(); needPhase('writing');
       if (Object.keys(r.submissions).length === 0) throw new GameError('Todavía nadie escribió una definición.');
+      await settleJudgments(room);
       buildOptions(room);
       break;
     }

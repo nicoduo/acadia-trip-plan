@@ -491,6 +491,7 @@
         <p class="small">En cada ronda uno es el <b>host</b>: elige una palabra rara y la lee en voz alta. Los demás escriben en su celular una definición inventada que suene de diccionario.</p>
         <p class="small">El host lee todas las definiciones mezcladas con la verdadera. Cada uno vota la que cree real.</p>
         <p class="small"><b>Puntos:</b> 1 por cada voto que recibe tu definición, 1 si acertás la verdadera y 2 si tu definición inventada resulta ser correcta. El host suma 3 solo si nadie acierta la verdadera.</p>
+            <p class="small">Antes de leerlas se corrigen ortografía y puntuación de todas las definiciones, así ninguna se delata por cómo está escrita.</p>
       </div>`;
   }
 
@@ -565,7 +566,7 @@
     const adminName = admin ? admin.name : 'quien administra';
     const host = r.hostName || '';
     const pend = (r.pending || []).filter((n) => n !== me.name);
-    const faltan = (verb) => pend.length ? `Esperá: falta${pend.length > 1 ? 'n' : ''} ${verb} ${pills(pend)}.` : 'Esperá: ya están todos.';
+    const faltan = (verb) => pend.length ? `Esperá: falta${pend.length > 1 ? 'n' : ''} ${verb} ${pills(pend)}.` : 'Esperá: ya están todas, un segundo que se pulen.';
     switch (st.phase) {
       case 'lobby':
         if (st.players.length < 3) return [me.isAdmin, me.isAdmin ? 'Compartí el link. Hacen falta al menos 3 jugadores.' : `Esperá: ${pill(adminName)} tiene que empezar el juego cuando estén todos.`];
@@ -832,6 +833,7 @@
             <p class="small">En cada ronda uno es el <b>host</b>: elige una palabra rara y la lee en voz alta. Los demás escriben una definición inventada que suene de diccionario.</p>
             <p class="small">El host lee todas las definiciones mezcladas con la verdadera. Cada uno vota la que cree real.</p>
             <p class="small"><b>Puntos:</b> 1 por cada voto que recibe tu definición, 1 si acertás la verdadera y 2 si tu definición inventada resulta ser correcta. El host suma 3 solo si nadie acierta la verdadera.</p>
+            <p class="small">Antes de leerlas se corrigen ortografía y puntuación de todas las definiciones, así ninguna se delata por cómo está escrita.</p>
             <p class="small">Si cerrás la ventana, no pasa nada: al volver a abrir el link seguís en tu lugar.</p>
           </details>
         </div>`;
@@ -885,7 +887,7 @@
         return wordCard(st) + `
           <div class="card">
             <div class="small muted">Tu definición · enviada ✓</div>
-            <p class="def" style="margin:6px 0 0">${esc(r.mySubmission)}</p>
+            <p class="def" id="mysub" style="margin:6px 0 0">${esc(r.mySubmission)}</p>
             <button class="btn-ghost" data-act="unsubmit">Editar</button>
           </div>`;
       }
@@ -1043,6 +1045,8 @@
   // Actualizaciones parciales sin tocar los campos de texto del usuario.
   function patch(st) {
     const r = st.round;
+    const mysub = $app.querySelector('#mysub'); // el juez puede haber pulido la ortografía
+    if (mysub && r && r.mySubmission && mysub.textContent !== r.mySubmission) mysub.textContent = r.mySubmission;
     const pend = $app.querySelector('#pending');
     if (pend && r) pend.innerHTML = pendingText(r, st.phase === 'voting' ? 'votar' : 'escribir');
     if (st.phase === 'lobby') {
