@@ -85,7 +85,7 @@ fieldset{border:0;margin:0;padding:0}legend{font-weight:600;font-size:15px;paddi
 
 <dialog id="exDlg" aria-labelledby="exT"><form id="exForm" novalidate>
 <div class="row between"><h2 id="exT">Add expense</h2><button type="button" class="text" data-close>Cancel</button></div>
-<div id="photoBox"><div id="pics" hidden></div><div class="row"><button type="button" class="line" id="pick">Add photos</button></div><p id="picMsg" class="soft" role="status" style="margin-top:8px" hidden></p></div>
+<div id="photoBox"><div id="pics" hidden></div><div class="row"><button type="button" class="line" id="pick">Add photos</button><button type="button" class="text" id="read" hidden>Fill in from photos</button></div><p id="picMsg" class="soft" role="status" style="margin-top:8px" hidden></p></div>
 <label><span id="amtL">Amount</span><input id="amount" inputmode="numeric" autocomplete="off" placeholder="0"></label>
 <label>What was it for?<input id="what" maxlength="80" autocomplete="off" placeholder="Dinner, petrol, tickets"></label>
 <div class="two"><label>Paid by<select id="payer"></select></label><label>Date<input id="date" type="date"></label></div>
@@ -187,7 +187,7 @@ const msg=t=>{$('picMsg').hidden=!t;$('picMsg').textContent=t};
 const src=p=>p.url||blob(p.id);
 function drawPhoto(){const n=f.pics.length;if(!f.pics.includes(f.icon))f.icon=f.pics[0]||null;
  $('pics').hidden=!n;$('pics').innerHTML=f.pics.map((p,i)=>`<div class="${p===f.icon?'on':''}"><button type="button" class="th" data-see="${i}" aria-label="See photo ${i+1}"><img src="${esc(src(p))}" alt=""></button><button type="button" class="ic" data-icon="${i}" aria-pressed="${p===f.icon}" aria-label="Use photo ${i+1} as the icon">${p===f.icon?'Icon':'Use as icon'}</button></div>`).join('');
- $('pick').textContent=n?'Add more photos':'Add photos';$('pick').disabled=n>=MAX;}
+ $('pick').textContent=n?'Add more photos':'Add photos';$('pick').disabled=n>=MAX;$('read').hidden=!reader||!n;$('read').textContent=n>1?'Fill in from photos':'Fill in from photo';}
 let seen=[],at=0;
 function see(list,i,edit){seen=list;at=i;$('vRm').hidden=!edit;showSeen();if(!$('view').open)$('view').showModal()}
 function showSeen(){$('viewImg').src=src(seen[at]);$('viewImg').alt=`Photo ${at+1} of ${seen.length}`;$('viewNav').hidden=seen.length<2;$('vNo').textContent=`${at+1} of ${seen.length}`;$('vPrev').disabled=!at;$('vNext').disabled=at>=seen.length-1}
@@ -199,17 +199,30 @@ function each(){const by=$('mAmt').checked;$('evenBox').hidden=by;$('amtBox').hi
   $('each').textContent=isNaN(s)?'One of these amounts is not a number.':!(t>0)?(s?'Adds up to '+money(s)+'.':'Enter what each person owes.'):l>0?money(l)+' left to assign.':l<0?money(-l)+' more than the total.':'Adds up to the total.';return}
  const c=cents($('amount').value),n=chosen().length;$('each').textContent=!n?'Choose who shares this.':c>0?(n==1?'All of it is on '+name(chosen()[0])+'.':c/100%n?`About ${money(c/n)} each. The odd ${cur} is shared out.`:money(c/n)+' each, between '+n+' people.'):''}
 async function shrink(file){const u=URL.createObjectURL(file);try{const im=new Image;im.src=u;await im.decode();const s=Math.min(1,1600/Math.max(im.naturalWidth,im.naturalHeight)),c=document.createElement('canvas');c.width=Math.max(1,im.naturalWidth*s|0);c.height=Math.max(1,im.naturalHeight*s|0);const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);x.drawImage(im,0,0,c.width,c.height);const b=await new Promise(r=>c.toBlob(r,'image/jpeg',.82));if(!b)throw 0;return b}finally{URL.revokeObjectURL(u)}}
+const upload=async p=>p.id||(p.id=(await(p.sending||=assets.upload(p.blob).finally(()=>p.sending=null))).id);
+async function readPhoto(){const g=f,shots=g?.pics.slice(0,5);if(!reader||!shots?.length)return;const turn=g.turn=(g.turn||0)+1;$('read').disabled=true;msg(shots.length>1?'Reading the photos…':'Reading the photo…');
+ const was={a:$('amount').value,w:$('what').value,d:$('date').value},live=()=>f===g&&g.turn===turn;
+ try{const photos=[];for(const p of shots)photos.push(await upload(p));if(!live()){return}
+  const r=await api('POST','/api/read',{photos,today:today()});if(!live())return;
+  if(r.total&&$('amount').value===was.a)$('amount').value=dots(r.total);
+  if(r.title&&$('what').value===was.w&&!was.w)$('what').value=r.title;
+  if(r.date&&r.date<=today()&&!g.old&&$('date').value===was.d)$('date').value=r.date;
+  each();msg(!r.total?"Couldn't find a total. Type the amount below.":r.currency&&r.currency!==cur?`This looks like ${r.currency}, but the group uses ${cur}. Convert the amount before saving.`:'Filled in from your '+(shots.length>1?'photos':'photo')+(g.pics.length>5?' (the first 5)':'')+'. Check the amount before saving.')
+ }catch(e){if(live())msg(({bad_key:"The site's Claude key isn't working, so photos can't be read.",no_credit:"The site's Claude account is out of credit, so photos can't be read.",read_limit:"That's all the photo reading for today.",claude_busy:'Claude is busy right now.'}[e?.code]||"Couldn't read that.")+' Type the amount below.')}
+ finally{if(f===g&&g.turn===turn)$('read').disabled=false}}
+$('read').onclick=readPhoto;
 $('file').onchange=async()=>{const files=[...$('file').files];$('file').value='';if(!files.length)return;
- if(pickMode=='new')openEx();const g=f;if(!g)return;const room=MAX-g.pics.length;let bad=0;msg(files.length>1?'Preparing the photos…':'Preparing the photo…');
+ if(pickMode=='new')openEx();const g=f;if(!g)return;const room=MAX-g.pics.length,first=!g.pics.length;let bad=0;msg(files.length>1?'Preparing the photos…':'Preparing the photo…');
  for(const file of files.slice(0,room)){try{const b=await shrink(file);if(f!==g)return;g.pics.push({blob:b,url:URL.createObjectURL(b)});drawPhoto()}catch{bad++}}
  if(f!==g)return;const note=[bad?(bad>1?bad+" photos can't":"One photo can't")+' be opened here. Try JPEG or PNG.':'',files.length>room?`An expense can hold ${MAX} photos, so the rest were left out.`:''].filter(Boolean).join(' ');msg('');
- if(note)msg(note)};
+ if(bad<files.length&&(pickMode=='new'||first&&!$('amount').value))await readPhoto();
+ if(f===g&&note)msg(($('picMsg').textContent+' '+note).trim())};
 $('snapBtn').onclick=()=>{pickMode='new';$('file').click()};
 $('pick').onclick=()=>{pickMode='edit';$('file').click()};
 $('pics').onclick=e=>{const a=e.target.closest('[data-see]'),b=e.target.closest('[data-icon]');if(a)see(f.pics,+a.dataset.see,true);if(b){f.icon=f.pics[b.dataset.icon];drawPhoto();$('pics').querySelector(`[data-icon="${b.dataset.icon}"]`).focus()}};
 $('vPrev').onclick=()=>{if(at){at--;showSeen()}};$('vNext').onclick=()=>{if(at<seen.length-1){at++;showSeen()}};
 $('view').onkeydown=e=>{if(e.key=='ArrowLeft')$('vPrev').onclick();if(e.key=='ArrowRight')$('vNext').onclick()};
-$('vRm').onclick=()=>{if(!f)return;const[p]=f.pics.splice(at,1);if(p.url)URL.revokeObjectURL(p.url);msg('');drawPhoto();if(!f.pics.length)$('view').close();else{at=Math.min(at,f.pics.length-1);showSeen()}};
+$('vRm').onclick=()=>{if(!f)return;const[p]=f.pics.splice(at,1);if(p.blob&&p.id)dropPhotos([p.id]);if(p.url)URL.revokeObjectURL(p.url);msg('');drawPhoto();if(!f.pics.length)$('view').close();else{at=Math.min(at,f.pics.length-1);showSeen()}};
 $('all').onclick=()=>{for(const x of $('split').querySelectorAll('input'))x.checked=true;each()};
 $('rest').onclick=()=>{const l=cents($('amount').value)-partSum();if(!(l>0))return;let x=partIn().filter(i=>!i.value.trim());if(!x.length)x=partIn();
  x.forEach((i,n)=>{i.value=dots(((i.value.trim()?cents(i.value):0)+(Math.floor(l/100/x.length)+(n<l/100%x.length?1:0))*100)/100)});each();err('exErr')};
@@ -220,14 +233,14 @@ $('exForm').onsubmit=async ev=>{ev.preventDefault();const g=f,by=$('mAmt').check
  if(bad){err('exErr',bad[0]);$(bad[1]).focus();return}
  $('save').disabled=true;$('save').textContent='Saving…';
  try{const pics=[...g.pics],icon=g.icon;
-  for(const p of pics)if(!p.id)p.id=(await assets.upload(p.blob)).id;
+  for(const p of pics)await upload(p);
   const photos=pics.map(p=>p.id).filter(Boolean),photo=icon?.id||photos[0]||'';
   await db.doc('expenses/'+g.id).set({title,amount,payer,split,...(by?{parts}:{}),date,photo,photos,at:g.old?.at||Date.now()});
   dropPhotos((g.old?.photos||[]).filter(i=>!photos.includes(i)));
   if(f===g)$('exDlg').close();toast(g.old?'Expense updated':'Expense added')
  }catch(e){if(f===g){err('exErr',why(e));$('save').disabled=false;$('save').textContent='Save expense'}else toast(why(e))}};
 $('remove').onclick=async()=>{const o=f.old;try{await db.doc('expenses/'+o.id).delete();$('exDlg').close();toast('Expense deleted',()=>db.doc('expenses/'+o.id).set(body(o)),()=>dropPhotos(o.photos))}catch(e){err('exErr',why(e))}};
-$('exDlg').addEventListener('close',()=>{for(const p of f?.pics||[])if(p.url)URL.revokeObjectURL(p.url);f=null});
+$('exDlg').addEventListener('close',()=>{for(const p of f?.pics||[]){if(p.url)URL.revokeObjectURL(p.url);if(p.blob&&p.id)dropPhotos([p.id])}f=null});
 
 /* people, currency, payments */
 function openPeople(){if(!db)return;err('ppErr');drawPeople(true);if(!$('ppDlg').open)$('ppDlg').showModal();$('ppName').focus()}
@@ -252,10 +265,10 @@ $('search').oninput=render;
 for(const b of document.querySelectorAll('[data-close]'))b.onclick=()=>b.closest('dialog').close();
 
 /* data: the server holds it, the page polls for other people's changes */
-let state=null,polling=0;const subs=[];
+let state=null,polling=0,reader=false;const subs=[];
 async function api(method,url,data){let r;try{r=await fetch(url,{method,credentials:'same-origin',headers:data&&!(data instanceof Blob)?{'Content-Type':'application/json'}:{},body:data instanceof Blob?data:data&&JSON.stringify(data)})}catch{throw{code:'offline'}}
  if(r.status==204)return null;const b=await r.json().catch(()=>({}));if(!r.ok){if(b.code=='login')lock();throw{code:b.code||'unavailable'}}return b}
-function take(s){if(!s||state&&s.v<=state.v)return;state=s;for(const f of subs)f();render()}
+function take(s){if(!s||state&&s.v<=state.v)return;state=s;if('reader' in s)reader=s.reader;for(const f of subs)f();render()}
 const doc=(c,id)=>({id,set:async d=>take(await api('PUT','/api/doc/'+c+'/'+id,d)),update:async d=>take(await api('PATCH','/api/doc/'+c+'/'+id,d)),delete:async()=>take(await api('DELETE','/api/doc/'+c+'/'+id))});
 const newId=()=>[...crypto.getRandomValues(new Uint8Array(12))].map(x=>x.toString(16).padStart(2,'0')).join('');
 db={doc:p=>doc(...p.split('/')),collection:c=>({doc:()=>doc(c,newId())})};
